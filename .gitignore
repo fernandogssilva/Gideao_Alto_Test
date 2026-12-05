@@ -27,3 +27,7 @@ Thumbs.db
 setup_defender_exclusions.ps1
 data/*.html
 blueprint.txt
+tools/bin/*.exe
+tools/bin/nikto
+tools/bin/sqlmap
+tools/bin/sqlmap.cmd

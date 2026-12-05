@@ -86,7 +86,9 @@ async def lifespan(app: FastAPI):
         cursor = await db.execute("SELECT COUNT(*) as cnt FROM users")
         row = await cursor.fetchone()
         if row["cnt"] == 0:
-            admin_hash = hash_password("datasec-admin-2026")
+            import os
+            default_pw = os.environ.get("GIDEAO_ADMIN_PW", "ChangeMe!2026#Gideao")
+            admin_hash = hash_password(default_pw)
             await db.execute(
                 "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
                 ("admin", admin_hash, "admin"),

@@ -38,7 +38,8 @@ pip install -r requirements.txt
 python run.py
 
 # Access at http://127.0.0.1:8470
-# Default credentials: admin / datasec-admin-2026
+# Default credentials: admin / ChangeMe!2026#Gideao
+# Set GIDEAO_ADMIN_PW env var to override the default password
 ```
 
 ## Methodology
