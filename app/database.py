@@ -196,6 +196,43 @@ CREATE TABLE IF NOT EXISTS ai_context (
     metadata TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS atomic_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    engagement_id INTEGER NOT NULL REFERENCES engagements(id),
+    test_id TEXT NOT NULL,
+    technique_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    started_at TEXT,
+    completed_at TEXT,
+    duration_ms INTEGER DEFAULT 0,
+    output TEXT DEFAULT '',
+    exit_code INTEGER DEFAULT -1,
+    detected INTEGER DEFAULT 0,
+    detection_detail TEXT DEFAULT '',
+    error TEXT DEFAULT '',
+    campaign_id TEXT DEFAULT '',
+    executed_by TEXT DEFAULT 'system',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS pentest_tools (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    github_url TEXT DEFAULT '',
+    version TEXT DEFAULT '',
+    install_command TEXT DEFAULT '',
+    binary_path TEXT DEFAULT '',
+    installed INTEGER DEFAULT 0,
+    verified_hash TEXT DEFAULT '',
+    security_status TEXT DEFAULT 'pending',
+    license TEXT DEFAULT '',
+    stars INTEGER DEFAULT 0,
+    last_checked TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 MIGRATIONS = [

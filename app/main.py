@@ -2832,3 +2832,276 @@ async def professional_report(eid: int, user=Depends(get_current_user)):
         return HTMLResponse(await report_v2_route(eid, db))
     finally:
         await db.close()
+
+
+# ── Atomic Red Team ──────────────────────────────────────────────────
+
+from app.atomic_red_team import (
+    get_catalog, get_test, get_tests_by_technique, get_tests_by_tactic,
+    get_tests_by_tag, execute_test as art_execute, run_campaign as art_campaign,
+    get_campaign_presets, get_tactic_summary, get_technique_coverage,
+)
+import uuid as _uuid
+
+
+@app.get("/api/atomic/catalog")
+async def atomic_catalog(tactic: str = "", tag: str = "", user=Depends(get_current_user)):
+    if tactic:
+        return get_tests_by_tactic(tactic)
+    if tag:
+        return get_tests_by_tag(tag)
+    return get_catalog()
+
+
+@app.get("/api/atomic/catalog/{technique_id}")
+async def atomic_by_technique(technique_id: str, user=Depends(get_current_user)):
+    return get_tests_by_technique(technique_id)
+
+
+@app.get("/api/atomic/test/{test_id}")
+async def atomic_test_detail(test_id: str, user=Depends(get_current_user)):
+    t = get_test(test_id)
+    if not t:
+        raise HTTPException(404, "Test not found")
+    return t
+
+
+@app.get("/api/atomic/presets")
+async def atomic_presets(user=Depends(get_current_user)):
+    return get_campaign_presets()
+
+
+@app.get("/api/atomic/tactics")
+async def atomic_tactics(user=Depends(get_current_user)):
+    return get_tactic_summary()
+
+
+@app.get("/api/atomic/coverage")
+async def atomic_coverage(user=Depends(get_current_user)):
+    return get_technique_coverage()
+
+
+@app.post("/api/engagements/{eid}/atomic/execute")
+async def atomic_execute(eid: int, body: dict, user=Depends(get_current_user)):
+    test_id = body.get("test_id")
+    if not test_id:
+        raise HTTPException(400, "test_id required")
+    overrides = body.get("args", {})
+    result = await art_execute(test_id, overrides)
+    db = await get_db()
+    try:
+        await db.execute(
+            """INSERT INTO atomic_results
+               (engagement_id, test_id, technique_id, status, started_at,
+                completed_at, duration_ms, output, exit_code, detected,
+                detection_detail, error, executed_by)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (eid, result.test_id, result.technique_id, result.status,
+             result.started_at, result.completed_at, result.duration_ms,
+             result.output, result.exit_code, int(result.detected),
+             result.detection_detail, result.error, user.get("sub", "system")),
+        )
+        await db.commit()
+    finally:
+        await db.close()
+    return {
+        "test_id": result.test_id,
+        "technique_id": result.technique_id,
+        "status": result.status,
+        "duration_ms": result.duration_ms,
+        "exit_code": result.exit_code,
+        "output": result.output[:5000],
+        "error": result.error,
+    }
+
+
+@app.post("/api/engagements/{eid}/atomic/campaign")
+async def atomic_campaign(eid: int, body: dict, user=Depends(get_current_user)):
+    preset = body.get("preset")
+    test_ids = body.get("test_ids")
+    overrides = body.get("args", {})
+
+    if preset:
+        presets = get_campaign_presets()
+        if preset not in presets:
+            raise HTTPException(400, f"Unknown preset: {preset}")
+        test_ids = presets[preset]["tests"]
+    elif not test_ids:
+        raise HTTPException(400, "preset or test_ids required")
+
+    campaign_id = str(_uuid.uuid4())[:8]
+    results = await art_campaign(test_ids, overrides, max_concurrent=3)
+
+    db = await get_db()
+    try:
+        for r in results:
+            await db.execute(
+                """INSERT INTO atomic_results
+                   (engagement_id, test_id, technique_id, status, started_at,
+                    completed_at, duration_ms, output, exit_code, detected,
+                    detection_detail, error, campaign_id, executed_by)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (eid, r.test_id, r.technique_id, r.status,
+                 r.started_at, r.completed_at, r.duration_ms,
+                 r.output, r.exit_code, int(r.detected),
+                 r.detection_detail, r.error, campaign_id, user.get("sub", "system")),
+            )
+        await db.commit()
+    finally:
+        await db.close()
+
+    summary = {"success": 0, "failed": 0, "blocked": 0, "timeout": 0, "skipped": 0}
+    for r in results:
+        summary[r.status] = summary.get(r.status, 0) + 1
+
+    return {
+        "campaign_id": campaign_id,
+        "total_tests": len(results),
+        "summary": summary,
+        "results": [
+            {"test_id": r.test_id, "technique_id": r.technique_id,
+             "status": r.status, "duration_ms": r.duration_ms,
+             "exit_code": r.exit_code, "error": r.error}
+            for r in results
+        ],
+    }
+
+
+@app.get("/api/engagements/{eid}/atomic/results")
+async def atomic_results(eid: int, campaign_id: str = "", user=Depends(get_current_user)):
+    db = await get_db()
+    try:
+        if campaign_id:
+            rows = await db.execute_fetchall(
+                "SELECT * FROM atomic_results WHERE engagement_id=? AND campaign_id=? ORDER BY id",
+                (eid, campaign_id),
+            )
+        else:
+            rows = await db.execute_fetchall(
+                "SELECT * FROM atomic_results WHERE engagement_id=? ORDER BY id DESC LIMIT 200",
+                (eid,),
+            )
+        return [dict(r) for r in rows]
+    finally:
+        await db.close()
+
+
+@app.get("/api/engagements/{eid}/atomic/stats")
+async def atomic_stats(eid: int, user=Depends(get_current_user)):
+    db = await get_db()
+    try:
+        total = (await db.execute_fetchall(
+            "SELECT COUNT(*) as c FROM atomic_results WHERE engagement_id=?", (eid,)
+        ))[0]["c"]
+        by_status = await db.execute_fetchall(
+            "SELECT status, COUNT(*) as c FROM atomic_results WHERE engagement_id=? GROUP BY status",
+            (eid,),
+        )
+        by_tactic = await db.execute_fetchall(
+            """SELECT technique_id, status, COUNT(*) as c
+               FROM atomic_results WHERE engagement_id=?
+               GROUP BY technique_id, status""",
+            (eid,),
+        )
+        return {
+            "total_executions": total,
+            "by_status": {r["status"]: r["c"] for r in by_status},
+            "by_technique": [dict(r) for r in by_tactic],
+        }
+    finally:
+        await db.close()
+
+
+# ── Pentest Tools Catalog ────────────────────────────────────────────
+
+PENTEST_TOOLS_CATALOG = [
+    {"name": "Nmap", "category": "Scanner", "description": "Network discovery and security auditing",
+     "github_url": "https://github.com/nmap/nmap", "license": "NPSL", "stars": 10000,
+     "install_command": "winget install --scope user Insecure.Nmap", "security_status": "verified"},
+    {"name": "Metasploit Framework", "category": "Exploitation", "description": "Penetration testing framework with exploits, payloads, and post-exploitation modules",
+     "github_url": "https://github.com/rapid7/metasploit-framework", "license": "BSD-3", "stars": 34000,
+     "install_command": "Manual: https://www.metasploit.com/download", "security_status": "verified"},
+    {"name": "Nuclei", "category": "Scanner", "description": "Fast vulnerability scanner based on community templates",
+     "github_url": "https://github.com/projectdiscovery/nuclei", "license": "MIT", "stars": 21000,
+     "install_command": "go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest", "security_status": "verified"},
+    {"name": "SQLMap", "category": "Exploitation", "description": "Automatic SQL injection and database takeover tool",
+     "github_url": "https://github.com/sqlmapproject/sqlmap", "license": "GPL-2.0", "stars": 32000,
+     "install_command": "pip install --user sqlmap", "security_status": "verified"},
+    {"name": "Gobuster", "category": "Discovery", "description": "Directory/file, DNS, and VHost brute-forcing",
+     "github_url": "https://github.com/OJ/gobuster", "license": "Apache-2.0", "stars": 10000,
+     "install_command": "go install github.com/OJ/gobuster/v3@latest", "security_status": "verified"},
+    {"name": "Nikto", "category": "Scanner", "description": "Web server vulnerability scanner",
+     "github_url": "https://github.com/sullo/nikto", "license": "GPL-2.0", "stars": 8500,
+     "install_command": "git clone https://github.com/sullo/nikto.git", "security_status": "verified"},
+    {"name": "Impacket", "category": "Post-Exploitation", "description": "Network protocols library for SMB, NTLM, Kerberos, DCSync, secretsdump",
+     "github_url": "https://github.com/fortra/impacket", "license": "Apache-1.1", "stars": 14000,
+     "install_command": "pip install --user impacket", "security_status": "verified"},
+    {"name": "BloodHound", "category": "AD Analysis", "description": "Active Directory attack path mapping and privilege analysis",
+     "github_url": "https://github.com/BloodHoundAD/BloodHound", "license": "GPL-3.0", "stars": 10000,
+     "install_command": "Manual: https://bloodhound.readthedocs.io/en/latest/installation/", "security_status": "verified"},
+    {"name": "CrackMapExec / NetExec", "category": "Post-Exploitation", "description": "Network information gathering, SMB, LDAP, WinRM, MSSQL exploitation",
+     "github_url": "https://github.com/Pennyw0rth/NetExec", "license": "BSD-2", "stars": 3000,
+     "install_command": "pip install --user netexec", "security_status": "verified"},
+    {"name": "Certipy", "category": "AD Exploitation", "description": "ADCS (Active Directory Certificate Services) exploitation — ESC1 through ESC8",
+     "github_url": "https://github.com/ly4k/Certipy", "license": "MIT", "stars": 6000,
+     "install_command": "pip install --user certipy-ad", "security_status": "verified"},
+    {"name": "Responder", "category": "Credential Capture", "description": "LLMNR/NBT-NS/MDNS poisoner for credential capture",
+     "github_url": "https://github.com/lgandx/Responder", "license": "GPL-3.0", "stars": 5500,
+     "install_command": "git clone https://github.com/lgandx/Responder.git", "security_status": "verified"},
+    {"name": "Feroxbuster", "category": "Discovery", "description": "Fast, recursive content discovery tool written in Rust",
+     "github_url": "https://github.com/epi052/feroxbuster", "license": "MIT", "stars": 6000,
+     "install_command": "winget install --scope user epi052.feroxbuster", "security_status": "verified"},
+    {"name": "Subfinder", "category": "Recon", "description": "Subdomain discovery tool with passive sources",
+     "github_url": "https://github.com/projectdiscovery/subfinder", "license": "MIT", "stars": 10000,
+     "install_command": "go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest", "security_status": "verified"},
+    {"name": "httpx", "category": "Recon", "description": "Fast HTTP probe with technology detection",
+     "github_url": "https://github.com/projectdiscovery/httpx", "license": "MIT", "stars": 8000,
+     "install_command": "go install github.com/projectdiscovery/httpx/cmd/httpx@latest", "security_status": "verified"},
+    {"name": "Wfuzz", "category": "Fuzzing", "description": "Web application fuzzer for brute-forcing parameters, directories, and payloads",
+     "github_url": "https://github.com/xmendez/wfuzz", "license": "GPL-2.0", "stars": 6000,
+     "install_command": "pip install --user wfuzz", "security_status": "verified"},
+    {"name": "Caldera", "category": "BAS/Red Team", "description": "MITRE ATT&CK automated adversary emulation platform",
+     "github_url": "https://github.com/mitre/caldera", "license": "Apache-2.0", "stars": 5500,
+     "install_command": "git clone https://github.com/mitre/caldera.git --recursive", "security_status": "verified"},
+]
+
+
+@app.get("/api/tools/catalog")
+async def tools_catalog(user=Depends(get_current_user)):
+    db = await get_db()
+    try:
+        rows = await db.execute_fetchall("SELECT * FROM pentest_tools ORDER BY name")
+        installed = {r["name"]: dict(r) for r in rows}
+        result = []
+        for t in PENTEST_TOOLS_CATALOG:
+            entry = {**t}
+            if t["name"] in installed:
+                entry["installed"] = True
+                entry["binary_path"] = installed[t["name"]]["binary_path"]
+                entry["version"] = installed[t["name"]]["version"]
+            else:
+                entry["installed"] = False
+            result.append(entry)
+        return result
+    finally:
+        await db.close()
+
+
+@app.post("/api/tools/register")
+async def tools_register(body: dict, user=Depends(get_current_user)):
+    db = await get_db()
+    try:
+        await db.execute(
+            """INSERT OR REPLACE INTO pentest_tools
+               (name, category, description, github_url, version, binary_path,
+                installed, security_status, license, stars)
+               VALUES (?,?,?,?,?,?,1,?,?,?)""",
+            (body["name"], body.get("category", ""), body.get("description", ""),
+             body.get("github_url", ""), body.get("version", ""),
+             body.get("binary_path", ""), body.get("security_status", "verified"),
+             body.get("license", ""), body.get("stars", 0)),
+        )
+        await db.commit()
+        return {"status": "registered", "name": body["name"]}
+    finally:
+        await db.close()

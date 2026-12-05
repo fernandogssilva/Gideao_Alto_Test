@@ -243,9 +243,11 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="sep">Red Team</div>
     <button class="nav-link" data-view="exploit"><span class="icon">⚡</span>Exploração</button>
     <button class="nav-link" data-view="purple"><span class="icon">◈</span>Purple Team</button>
+    <button class="nav-link" data-view="atomic"><span class="icon">☢</span>Atomic Red Team</button>
     <div class="sep">Resultados</div>
     <button class="nav-link" data-view="reports"><span class="icon">▤</span>Relatórios</button>
     <button class="nav-link" data-view="ai"><span class="icon">⬢</span>AI Advisor</button>
+    <button class="nav-link" data-view="toolbox"><span class="icon">🔧</span>Ferramentas</button>
   </nav>
   <div class="foot">© 2026 SecurityFirst SOC & Infra</div>
 </aside>
@@ -500,6 +502,57 @@ tr:hover td{background:rgba(255,255,255,.02)}
   </div>
 </div>
 
+<!-- ATOMIC RED TEAM VIEW -->
+<div class="view" id="v-atomic">
+  <div class="metrics-row" id="art-metrics">
+    <div class="metric-card"><div class="metric-val" id="art-total">0</div><div class="metric-lbl">Testes Disponíveis</div></div>
+    <div class="metric-card"><div class="metric-val" id="art-techniques">0</div><div class="metric-lbl">Técnicas MITRE</div></div>
+    <div class="metric-card"><div class="metric-val" id="art-campaigns">0</div><div class="metric-lbl">Campanhas Pré-definidas</div></div>
+    <div class="metric-card"><div class="metric-val" id="art-executed">—</div><div class="metric-lbl">Executados</div></div>
+  </div>
+  <div class="grid-2">
+    <div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h3 style="margin:0">Campanhas de Teste</h3>
+        </div>
+        <div id="art-presets" style="display:grid;gap:8px"></div>
+      </div>
+      <div class="card">
+        <h3>Resultados da Execução</h3>
+        <div id="art-results" style="max-height:400px;overflow-y:auto"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h3 style="margin:0">Catálogo de Testes Atômicos</h3>
+          <select id="art-filter" onchange="filterART()" style="background:var(--bg2);color:var(--tx0);border:1px solid var(--border);padding:4px 8px;border-radius:4px">
+            <option value="">Todas Táticas</option>
+            <option value="Discovery">Discovery</option>
+            <option value="Execution">Execution</option>
+            <option value="Lateral Movement">Lateral Movement</option>
+            <option value="Credential Access">Credential Access</option>
+            <option value="Defense Evasion">Defense Evasion</option>
+            <option value="Persistence">Persistence</option>
+            <option value="Command and Control">C2</option>
+          </select>
+        </div>
+        <div id="art-catalog" style="max-height:500px;overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOOLS VIEW -->
+<div class="view" id="v-toolbox">
+  <div class="card">
+    <h3>Ferramentas de Pentest — Catálogo Verificado</h3>
+    <p style="color:var(--tx1);font-size:12px;margin-bottom:12px">Todas as ferramentas foram verificadas quanto à integridade e origem. Repositórios oficiais apenas.</p>
+    <div id="tools-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px"></div>
+  </div>
+</div>
+
 </div><!-- /content -->
 </div><!-- /main -->
 </div><!-- /app -->
@@ -570,7 +623,8 @@ function showApp() {
 const viewTitles = {
   dashboard:'Dashboard Executivo', assets:'Inventário de Ativos', ad:'Active Directory',
   vulns:'Vulnerabilidades', exploit:'Exploração', purple:'Purple Team',
-  reports:'Central de Relatórios', ai:'AI Advisor'
+  atomic:'Atomic Red Team', reports:'Central de Relatórios', ai:'AI Advisor',
+  toolbox:'Ferramentas de Pentest'
 };
 document.querySelectorAll('.nav-link').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -598,7 +652,7 @@ document.getElementById('eng-sel').addEventListener('change', onEngagementChange
 async function onEngagementChange() {
   EID = document.getElementById('eng-sel').value;
   if (!EID) return;
-  await Promise.all([loadDashboard(), loadAssets(), loadVulns(), loadExploit(), loadAD(), loadPurple()]);
+  await Promise.all([loadDashboard(), loadAssets(), loadVulns(), loadExploit(), loadAD(), loadPurple(), loadAtomic(), loadToolbox()]);
 }
 
 // ═══════════════ DASHBOARD ═══════════════
@@ -1494,6 +1548,159 @@ function renderPlaybooks() {
 
 function togglePlaybook(i) {
   document.getElementById('playbook-' + i).classList.toggle('open');
+}
+
+// ═══════════════ ATOMIC RED TEAM ═══════════════
+async function loadAtomic() {
+  const catalog = await api('/atomic/catalog') || [];
+  const coverage = await api('/atomic/coverage') || [];
+  const presets = await api('/atomic/presets') || {};
+  const stats = EID ? await api(`/engagements/${EID}/atomic/stats`) : null;
+
+  document.getElementById('art-total').textContent = catalog.length;
+  document.getElementById('art-techniques').textContent = coverage.length;
+  document.getElementById('art-campaigns').textContent = Object.keys(presets).length;
+  document.getElementById('art-executed').textContent = stats ? stats.total_executions : '—';
+
+  // Render presets
+  const presetsDiv = document.getElementById('art-presets');
+  presetsDiv.innerHTML = '';
+  for (const [key, p] of Object.entries(presets)) {
+    const tests = p.tests || [];
+    presetsDiv.innerHTML += `
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:12px;cursor:pointer"
+           onclick="runCampaign('${esc(key)}')">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="color:var(--tx0)">${esc(p.name)}</strong>
+          <span style="font-size:11px;color:var(--red)">${tests.length} testes</span>
+        </div>
+        <div style="font-size:11px;color:var(--tx1);margin-top:4px">${esc(p.description)}</div>
+        <div style="font-size:10px;color:var(--tx2);margin-top:4px">⏱ ${esc(p.duration_estimate)}</div>
+      </div>`;
+  }
+
+  // Render catalog
+  renderARTCatalog(catalog);
+
+  // Load results
+  if (EID) loadARTResults();
+}
+
+function renderARTCatalog(catalog, filter) {
+  const div = document.getElementById('art-catalog');
+  let items = catalog || [];
+  if (filter) items = items.filter(t => t.tactic === filter);
+  div.innerHTML = items.map(t => `
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:8px 12px;margin-bottom:4px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <span style="font-family:'Cascadia Code',monospace;font-size:11px;color:var(--red)">${esc(t.technique_id)}</span>
+          <span style="font-size:12px;color:var(--tx0);margin-left:8px">${esc(t.name)}</span>
+        </div>
+        <button class="btn-sm btn-red" onclick="runSingleTest('${esc(t.test_id)}')" style="font-size:10px;padding:2px 8px">▶ Executar</button>
+      </div>
+      <div style="font-size:10px;color:var(--tx1);margin-top:2px">${esc(t.tactic)} · ${esc(t.executor)} · ${(t.tags||[]).map(g=>'<span style=\"background:var(--bg3);padding:1px 4px;border-radius:2px;margin-left:2px\">'+esc(g)+'</span>').join('')}</div>
+    </div>`).join('');
+  window._artCatalog = catalog;
+}
+
+async function filterART() {
+  const filter = document.getElementById('art-filter').value;
+  if (filter) {
+    const data = await api(`/atomic/catalog?tactic=${encodeURIComponent(filter)}`);
+    renderARTCatalog(data || [], null);
+  } else {
+    renderARTCatalog(window._artCatalog || [], null);
+  }
+}
+
+async function runSingleTest(testId) {
+  if (!EID) { alert('Selecione um engajamento'); return; }
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = '⏳ ...';
+  const r = await api(`/engagements/${EID}/atomic/execute`, 'POST', {test_id: testId});
+  btn.disabled = false; btn.textContent = '▶ Executar';
+  if (r) {
+    const st = r.status === 'success' ? '✅' : r.status === 'failed' ? '❌' : r.status === 'blocked' ? '🔒' : '⏱';
+    alert(`${st} ${testId}: ${r.status} (${r.duration_ms}ms)\n\n${(r.output||'').substring(0,500)}`);
+    loadARTResults();
+  }
+}
+
+async function runCampaign(preset) {
+  if (!EID) { alert('Selecione um engajamento'); return; }
+  if (!confirm(`Executar campanha "${preset}"? Os testes serão executados no engajamento atual.`)) return;
+  document.getElementById('art-results').innerHTML = '<div style="text-align:center;padding:20px;color:var(--red)">⏳ Executando campanha... aguarde</div>';
+  const r = await api(`/engagements/${EID}/atomic/campaign`, 'POST', {preset});
+  if (r) {
+    renderCampaignResults(r);
+    loadAtomic();
+  }
+}
+
+function renderCampaignResults(data) {
+  const div = document.getElementById('art-results');
+  const s = data.summary || {};
+  div.innerHTML = `
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:12px">
+      <div style="display:flex;gap:16px;font-size:12px">
+        <span style="color:var(--green)">✅ ${s.success||0}</span>
+        <span style="color:var(--red)">❌ ${s.failed||0}</span>
+        <span style="color:var(--yellow)">🔒 ${s.blocked||0}</span>
+        <span style="color:var(--tx1)">⏱ ${s.timeout||0}</span>
+        <span style="color:var(--tx2)">⏭ ${s.skipped||0}</span>
+        <span style="margin-left:auto;color:var(--tx1)">ID: ${esc(data.campaign_id)}</span>
+      </div>
+    </div>` +
+    (data.results||[]).map(r => {
+      const icon = r.status==='success'?'✅':r.status==='failed'?'❌':r.status==='blocked'?'🔒':'⏱';
+      return `<div style="display:flex;justify-content:space-between;padding:4px 8px;border-bottom:1px solid var(--border);font-size:12px">
+        <span>${icon} <code>${esc(r.test_id)}</code> <span style="color:var(--tx1)">${esc(r.technique_id)}</span></span>
+        <span style="color:var(--tx2)">${r.duration_ms}ms</span>
+      </div>`;
+    }).join('');
+}
+
+async function loadARTResults() {
+  if (!EID) return;
+  const data = await api(`/engagements/${EID}/atomic/results`);
+  if (!data || !data.length) {
+    document.getElementById('art-results').innerHTML = '<div style="text-align:center;padding:20px;color:var(--tx2)">Nenhum teste executado neste engajamento</div>';
+    return;
+  }
+  const div = document.getElementById('art-results');
+  div.innerHTML = data.slice(0,50).map(r => {
+    const icon = r.status==='success'?'✅':r.status==='failed'?'❌':r.status==='blocked'?'🔒':'⏱';
+    return `<div style="display:flex;justify-content:space-between;padding:4px 8px;border-bottom:1px solid var(--border);font-size:12px;cursor:pointer"
+                 onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+      <span>${icon} <code>${esc(r.test_id)}</code></span>
+      <span style="color:var(--tx2)">${r.duration_ms}ms · ${esc(r.status)}</span>
+    </div>
+    <div style="display:none;background:var(--bg3);padding:8px;font-size:11px;font-family:'Cascadia Code',monospace;white-space:pre-wrap;max-height:200px;overflow-y:auto;border-bottom:1px solid var(--border)">${esc((r.output||'').substring(0,2000))}</div>`;
+  }).join('');
+}
+
+// ═══════════════ TOOLBOX ═══════════════
+async function loadToolbox() {
+  const data = await api('/tools/catalog') || [];
+  const grid = document.getElementById('tools-grid');
+  const catColors = {Scanner:'#2196F3',Exploitation:'#D2040E','Post-Exploitation':'#FF5722',
+    'AD Analysis':'#9C27B0','AD Exploitation':'#E91E63','Credential Capture':'#FF9800',
+    Discovery:'#4CAF50',Recon:'#00BCD4',Fuzzing:'#FFC107','BAS/Red Team':'#D2040E'};
+  grid.innerHTML = data.map(t => `
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:16px;position:relative">
+      <div style="position:absolute;top:8px;right:8px;font-size:10px;padding:2px 6px;border-radius:3px;background:${catColors[t.category]||'var(--red)'}33;color:${catColors[t.category]||'var(--red)'}">${esc(t.category)}</div>
+      <h4 style="margin:0 0 4px 0;color:var(--tx0)">${esc(t.name)}</h4>
+      <p style="font-size:11px;color:var(--tx1);margin:0 0 8px 0">${esc(t.description)}</p>
+      <div style="font-size:10px;color:var(--tx2);display:flex;gap:12px;flex-wrap:wrap">
+        <span>⭐ ${(t.stars/1000).toFixed(0)}k</span>
+        <span>📜 ${esc(t.license)}</span>
+        <span style="color:${t.security_status==='verified'?'var(--green)':'var(--yellow)'}">🔒 ${esc(t.security_status)}</span>
+        ${t.installed?'<span style="color:var(--green)">✅ Instalado</span>':''}
+      </div>
+      <div style="margin-top:8px;font-size:10px;font-family:'Cascadia Code',monospace;color:var(--tx2);word-break:break-all">${esc(t.install_command)}</div>
+      ${t.github_url?`<a href="${esc(t.github_url)}" target="_blank" style="font-size:10px;color:var(--red);text-decoration:none;display:block;margin-top:4px">GitHub →</a>`:''}
+    </div>`).join('');
 }
 
 // ═══════════════ UTILS ═══════════════
